@@ -99,19 +99,21 @@ const STATUS_STYLE = {
 };
 const ROLE_LABEL = { super: 'מנהל על', admin: 'מנהל', brigade: 'משתמש חטיבה' };
 const FIELDS = [
-  { key: 'name', label: 'שם מלא' },
-  { key: 'tz', label: 'ת"ז / מ"א' },
   { key: 'settlement', label: 'יישוב' },
+  { key: 'name', label: 'שם ושם משפחה' },
+  { key: 'tz', label: 'מ"א (לא חובה)' },
   { key: 'role', label: 'תפקיד' },
   { key: 'status', label: 'סטטוס הכשרה' },
   { key: 'certDate', label: 'תאריך הסמכה' },
   { key: 'notes', label: 'הערות' }
 ];
-const IMPORT_FIELDS = [...FIELDS, { key: 'brigade', label: 'חטיבה / גזרה' }, { key: 'command', label: 'פיקוד' }];
+const IMPORT_FIELDS = [...FIELDS, { key: 'firstName', label: 'שם פרטי (אם בנפרד)' }, { key: 'lastName', label: 'שם משפחה (אם בנפרד)' }, { key: 'brigade', label: 'חטיבה / גזרה' }, { key: 'command', label: 'פיקוד' }];
 const SYNONYMS = {
-  name: ['שם מלא', 'שם', 'שם החניך', 'שם ושם משפחה', 'שם פרטי ומשפחה', 'full name', 'name'],
-  tz: ['ת"ז', 'תז', 'ת.ז', 'תעודת זהות', 'מ"א', 'מא', 'מספר אישי', 'ת"ז / מ"א', 'id'],
-  settlement: ['יישוב', 'ישוב', 'מקום מגורים', 'settlement'],
+  name: ['שם מלא', 'שם', 'שם החניך', 'שם ושם משפחה', 'שם ומשפחה', 'שם פרטי ומשפחה', 'שם פרטי ושם משפחה', 'full name', 'name'],
+  firstName: ['שם פרטי', 'פרטי', 'first name', 'first'],
+  lastName: ['שם משפחה', 'משפחה', 'last name', 'last'],
+  tz: ['ת"ז', 'תז', 'ת.ז', 'תעודת זהות', 'מ"א', 'מא', 'מספר אישי', 'ת"ז / מ"א', 'מ"א (לא חובה)', 'id'],
+  settlement: ['יישוב', 'ישוב', 'שם יישוב', 'שם הישוב', 'שם היישוב', 'מקום מגורים', 'settlement'],
   role: ['תפקיד', 'role'],
   status: ['סטטוס הכשרה', 'סטטוס', 'מצב הכשרה', 'מצב', 'הסמכה', 'status'],
   certDate: ['תאריך הסמכה', 'תאריך', 'date'],
@@ -206,7 +208,7 @@ let me = null;      // המשתמש המחובר
 const ui = {
   tab: 'home', search: '', fStatus: '', fRole: '',
   training: (() => { try { return localStorage.getItem('hk_training_sel') || null; } catch (e) { return null; } })(),
-  sort: { field: 'name', dir: 1 },
+  sort: { field: 'settlement', dir: 1 },
   imp: { parsed: null }, userEdit: null
 };
 
@@ -634,13 +636,14 @@ function sheetView(b) {
         <span id="sh-count" class="text-xs text-slate-500 mr-auto"></span>
       </div>
       <datalist id="dl-set">${sets.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+      ${can('import') && me.role !== 'brigade' && !(ui.imp.parsed && ui.imp.ctx === b.id) ? `<div class="mb-3">${uploadHelpHtml()}</div>` : ''}
       ${me.role !== 'brigade' ? `<div id="imp-stage" class="mb-3">${ui.imp.parsed && ui.imp.ctx === b.id ? importStageView() : ''}</div>` : ''}
       <div class="sheet overflow-auto max-h-[64vh] rounded-lg border border-slate-300">
         <table class="w-full text-sm min-w-[980px]">
           <thead><tr>
             ${del ? `<th class="rownum"><input type="checkbox" id="chk-all" style="width:auto"></th>` : ''}
             <th class="rownum">#</th>
-            ${th('name', 'שם מלא', 'min-w-[150px]')}${th('tz', 'ת"ז / מ"א', 'min-w-[115px]')}${th('settlement', 'יישוב', 'min-w-[120px]')}${th('role', 'תפקיד', 'min-w-[105px]')}${th('status', 'סטטוס הכשרה', 'min-w-[125px]')}${th('certDate', 'תאריך הסמכה', 'min-w-[135px]')}${th('notes', 'הערות', 'min-w-[170px]')}
+            ${th('settlement', 'יישוב', 'min-w-[120px]')}${th('name', 'שם ושם משפחה', 'min-w-[150px]')}${th('tz', 'מ"א', 'min-w-[115px]')}${th('role', 'תפקיד', 'min-w-[105px]')}${th('status', 'סטטוס הכשרה', 'min-w-[125px]')}${th('certDate', 'תאריך הסמכה', 'min-w-[135px]')}${th('notes', 'הערות', 'min-w-[170px]')}
             ${del ? '<th class="rownum"></th>' : ''}
           </tr></thead>
           <tbody id="sheet-body" data-bid="${b.id}"></tbody>
@@ -656,7 +659,7 @@ function filteredTrainees(bid) {
   if (ui.fStatus) list = list.filter(t => t.status === ui.fStatus);
   if (ui.fRole) list = list.filter(t => t.role === ui.fRole);
   const { field, dir } = ui.sort;
-  if (field) list = [...list].sort((a, b) => String(a[field] || '').localeCompare(String(b[field] || ''), 'he', { numeric: true }) * dir);
+  if (field) list = [...list].sort((a, b) => (String(a[field] || '').localeCompare(String(b[field] || ''), 'he', { numeric: true }) || String(a.name || '').localeCompare(String(b.name || ''), 'he')) * dir);
   return list;
 }
 const statusCls = s => `${STATUS_STYLE[s] || ''} font-bold`;
@@ -671,9 +674,9 @@ function rowHtml(t, i, editable, del) {
   return `<tr data-row="${t.id}">
     ${del ? `<td class="rownum"><input type="checkbox" class="row-check" value="${t.id}" style="width:auto"></td>` : ''}
     <td class="rownum">${i + 1}</td>
-    ${inp('name', 'placeholder="שם מלא"')}
-    ${inp('tz', 'class="ltr" inputmode="numeric" placeholder="מספר"')}
     ${inp('settlement', 'list="dl-set"')}
+    ${inp('name', 'placeholder="שם ושם משפחה"')}
+    ${inp('tz', 'class="ltr" inputmode="numeric" placeholder="—"')}
     ${editable ? `<td><select data-id="${t.id}" data-field="role">${optionList(ROLES, t.role)}</select></td>` : `<td class="ro">${esc(t.role)}</td>`}
     ${editable ? `<td><select data-id="${t.id}" data-field="status" class="${statusCls(t.status)}">${optionList(STATUSES, t.status)}</select></td>` : `<td class="ro"><span class="chip ${STATUS_STYLE[t.status] || ''}">${esc(t.status)}</span></td>`}
     ${editable ? `<td><input type="date" data-id="${t.id}" data-field="certDate" value="${esc(t.certDate)}"></td>` : `<td class="ro">${fmtDate(t.certDate)}</td>`}
@@ -719,7 +722,7 @@ async function addRow(bid) {
   let t;
   try { t = await mutate('app_save_trainee', { p: { trainingId: ui.training, brigadeId: bid, role: 'רבש"ץ', name: '' } }); } catch (e) { return fail(e); }
   DB.trainees.push(t);
-  ui.search = ''; ui.fStatus = ''; ui.fRole = ''; ui.sort = { field: 'name', dir: 1 };
+  ui.search = ''; ui.fStatus = ''; ui.fRole = ''; ui.sort = { field: 'settlement', dir: 1 };
   ['#sh-search', '#sh-fstatus', '#sh-frole'].forEach(s => { const e = $(s); if (e) e.value = ''; });
   refreshTable(); refreshStats(bid);
   const el = document.querySelector(`[data-id="${t.id}"][data-field="name"]`); el?.focus(); el?.scrollIntoView({ block: 'center' });
@@ -765,22 +768,22 @@ function portalView() {
       </div>
     </div>
     <div class="card p-4 mb-3">
-      <h3 class="font-black text-lg mb-3">➕ הוספת חניך / עדכון לפי ת"ז</h3>
+      <h3 class="font-black text-lg mb-3">➕ הוספת חניך</h3>
       <form id="quick-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div><label class="lbl">שם מלא *</label><input name="name" class="inp" required></div>
-        <div><label class="lbl">ת"ז / מ"א *</label><input name="tz" class="inp ltr" inputmode="numeric" required></div>
         <div><label class="lbl">יישוב</label><input name="settlement" class="inp" list="dl-set"></div>
+        <div><label class="lbl">שם ושם משפחה *</label><input name="name" class="inp" required></div>
+        <div><label class="lbl">מ"א (לא חובה)</label><input name="tz" class="inp ltr" inputmode="numeric"></div>
         <div><label class="lbl">תפקיד</label><select name="role" class="inp">${ROLES.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select></div>
         <div><label class="lbl">סטטוס הכשרה</label><select name="status" class="inp">${STATUSES.map(r => `<option value="${esc(r)}" ${r === 'בתהליך' ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></div>
         <div><label class="lbl">תאריך הסמכה</label><input name="certDate" type="date" class="inp"></div>
         <div class="sm:col-span-2 lg:col-span-1"><label class="lbl">הערות</label><input name="notes" class="inp"></div>
         <div class="flex items-end"><button class="btn btn-primary w-full justify-center !py-2.5">שמור</button></div>
       </form>
-      <p class="text-xs text-slate-500 mt-2">אם ת"ז כבר קיימת בחטיבה — הרשומה הקיימת תתעדכן (ללא כפילויות).</p>
+      <p class="text-xs text-slate-500 mt-2">אם האדם כבר רשום (לפי מ"א, או לפי שם כשאין מ"א) — הרשומה הקיימת תתעדכן ולא תיווצר כפילות.</p>
     </div>
     <div class="card p-4 mb-3">
       <h3 class="font-black text-lg mb-1">📤 העלאת קובץ אקסל / CSV</h3>
-      <p class="text-xs text-slate-500 mb-3">מעלים קובץ עם החניכים של החטיבה — המערכת מזהה את העמודות, מעדכנת לפי ת"ז ומוסיפה חדשים. השינויים מופיעים אצל המנהלים מיד.</p>
+      <div class="mb-3">${uploadHelpHtml()}</div>
       <input type="file" id="imp-file" accept=".csv,.tsv,.txt,.xlsx,.xls" class="inp">
       <details class="mt-2"><summary class="text-xs font-semibold cursor-pointer text-slate-600">או: העתק-הדבק טבלה מגוגל שיטס / אקסל</summary>
         <textarea id="imp-paste" rows="4" class="inp mt-2 text-xs" placeholder="כולל שורת כותרות"></textarea>
@@ -793,9 +796,10 @@ function portalView() {
 async function quickAdd(form) {
   const fd = Object.fromEntries(new FormData(form));
   const name = (fd.name || '').trim(), tz = (fd.tz || '').trim();
-  if (!name || !tz) return toast('שם ות"ז הם שדות חובה', 'err');
+  if (!name) return toast('שם ושם משפחה הוא שדה חובה', 'err');
   if (!curT()) return toast('אין הכשרה פעילה — פנה למנהל', 'err');
   const p = { upsertByTz: true, trainingId: ui.training, brigadeId: me.brigadeId, name, tz };
+  if (!tz) { const same = DB.trainees.find(t => t.trainingId === ui.training && t.brigadeId === me.brigadeId && normH(t.name) === normH(name)); if (same) { p.id = same.id; delete p.tz; } }
   for (const k of ['settlement', 'role', 'status', 'certDate', 'notes']) if (String(fd[k] || '').trim()) p[k] = String(fd[k]).trim();
   const btn = form.querySelector('button'); btn.disabled = true;
   try {
@@ -806,6 +810,29 @@ async function quickAdd(form) {
   } catch (e) { fail(e); btn.disabled = false; }
 }
 
+function uploadHelpHtml(open = false) {
+  return `<details class="rounded-xl bg-sky-50 border border-sky-200 p-3 text-sm leading-6" ${open ? 'open' : ''}>
+    <summary class="font-bold cursor-pointer text-sky-900">📋 איך לסדר את הטבלה להעלאה?</summary>
+    <div class="mt-2 space-y-1.5 text-slate-700">
+      <p><b>שורה ראשונה = כותרות</b>, ומתחתיה שורה לכל אדם. סדר העמודות לא משנה — המערכת מזהה לבד לפי שם הכותרת, ובשלב הבדיקה אפשר לתקן.</p>
+      <p><b>עמודות מומלצות:</b> יישוב · שם ושם משפחה · מ"א · סטטוס.<br><span class="text-xs text-slate-500">שם פרטי ושם משפחה יכולים להיות גם בשתי עמודות נפרדות. מ"א לא חובה. רשות: תפקיד, תאריך הסמכה, הערות.</span></p>
+      <p><b>סטטוס — מה לכתוב:</b> מוסמך (או: כן / V) · בתהליך (או: בהכשרה) · לא מוסמך (או: לא) · נדרש רענון.</p>
+      <p><b>מי שכבר רשום</b> (לפי מ"א, או לפי שם כשאין מ"א) — רק הסטטוס שלו מתעדכן. חדשים — מתווספים.</p>
+      <button type="button" data-action="dl-template" class="btn btn-light btn-sm mt-1">⬇ הורד תבנית אקסל מוכנה</button>
+    </div></details>`;
+}
+function downloadTemplate() {
+  if (typeof XLSX === 'undefined') return toast('ספריית האקסל לא נטענה — בדוק חיבור לאינטרנט', 'err');
+  const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
+  const ws = XLSX.utils.aoa_to_sheet([['יישוב', 'שם ושם משפחה', 'מ"א', 'סטטוס', 'תפקיד', 'תאריך הסמכה', 'הערות']]);
+  ws['!cols'] = [{ wch: 16 }, { wch: 24 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 24 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'חניכים');
+  const help = XLSX.utils.aoa_to_sheet([['הסבר למילוי'], [''], ['ממלאים את הגיליון "חניכים" — שורה לכל אדם, לא משנים את שורת הכותרות.'], ['מ"א — לא חובה.'],
+    ['סטטוס — אחד מאלה: מוסמך / בתהליך / לא מוסמך / נדרש רענון'], ['תפקיד — רבש"ץ / חמ"ליסט / סגן (לא חובה)'], ['תאריך הסמכה — למשל 15/03/2026 (לא חובה)']]);
+  help['!cols'] = [{ wch: 70 }];
+  XLSX.utils.book_append_sheet(wb, help, 'הסבר');
+  downloadFile('תבנית_העלאה.xlsx', new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })]), 'application/octet-stream');
+}
 // ===================== ייבוא וסנכרון =====================
 function parseDelimited(text) {
   text = String(text || '').replace(/^﻿/, '');
@@ -832,14 +859,14 @@ function fieldMatch(header, key, allowContains) {
 function findHeaderRow(rows) {
   for (let i = 0; i < Math.min(rows.length, 12); i++) {
     const r = rows[i] || [];
-    if (r.some(c => fieldMatch(c, 'name', true)) || r.some(c => fieldMatch(c, 'tz', true))) return i;
+    if (['name', 'tz', 'firstName', 'lastName'].some(k => r.some(c => fieldMatch(c, k, true)))) return i;
   }
   return -1;
 }
 function guessMapping(headers) {
   const map = {}, used = new Set();
   for (const f of IMPORT_FIELDS) { const h = headers.find(h => !used.has(h) && fieldMatch(h, f.key, false)); if (h) { map[f.key] = h; used.add(h); } }
-  for (const k of ['tz', 'certDate', 'status', 'brigade', 'command', 'settlement', 'role', 'notes', 'name']) {
+  for (const k of ['tz', 'certDate', 'status', 'brigade', 'command', 'settlement', 'role', 'notes', 'firstName', 'lastName', 'name']) {
     if (map[k]) continue; const h = headers.find(h => !used.has(h) && fieldMatch(h, k, true)); if (h) { map[k] = h; used.add(h); }
   }
   return map;
@@ -927,7 +954,7 @@ function buildRecords(imp) {
     const get = (r, k) => idx[k] >= 0 ? r[idx[k]] : '';
     for (const r of s.rows.slice(h + 1)) {
       const rec = {
-        name: String(get(r, 'name') ?? '').trim(), tz: String(get(r, 'tz') ?? '').trim(), settlement: String(get(r, 'settlement') ?? '').trim(),
+        name: (String(get(r, 'name') ?? '').trim() || [get(r, 'firstName'), get(r, 'lastName')].map(x => String(x ?? '').trim()).filter(Boolean).join(' ')), tz: String(get(r, 'tz') ?? '').trim(), settlement: String(get(r, 'settlement') ?? '').trim(),
         role: normRole(get(r, 'role')), status: normStatus(get(r, 'status')), certDate: normDate(get(r, 'certDate')), notes: String(get(r, 'notes') ?? '').trim()
       };
       if (!rec.name && !rec.tz) continue;
@@ -979,7 +1006,7 @@ function reportModal(res, extra = '') {
 }
 async function runImport() {
   const imp = ui.imp;
-  if (!imp.mapping.name && !imp.mapping.tz) return toast('יש למפות לפחות עמודת שם או ת"ז', 'err');
+  if (!imp.mapping.name && !imp.mapping.firstName && !imp.mapping.lastName) return toast('יש לבחור איזו עמודה היא השם', 'err');
   if (imp.assign === 'fixed' && !getBrigade(imp.fixedBrigade)) return toast('בחר חטיבת יעד', 'err');
   if (!getTraining(imp.trainingId)) return toast('בחר לאיזו הכשרה לייבא', 'err');
   const btn = $('[data-action=run-import]'); if (btn) { btn.disabled = true; btn.textContent = 'ממזג...'; }
@@ -1047,7 +1074,7 @@ function importView() {
         <details class="text-xs text-slate-500 mt-2 leading-6"><summary class="cursor-pointer font-semibold">איך מקבלים קישור CSV?</summary>בגיליון: קובץ ← שיתוף ← פרסום באינטרנט ← בחר גיליון ← CSV ← פרסם. מתאים גם לגיליון התשובות של Google Forms.</details></div>
       <div class="card p-4"><h3 class="font-bold mb-2">📁 העלאת קובץ CSV / XLSX</h3>
         <input type="file" id="imp-file" accept=".csv,.tsv,.txt,.xlsx,.xls" class="inp mb-2">
-        <p class="text-xs text-slate-500 leading-6">קובץ אקסל עם כמה גיליונות? כל גיליון יכול להיות חטיבה (שם הגיליון = שם החטיבה). אפשר לייבא חזרה גם קובץ שיוצא מהמערכת.</p></div>
+        ${uploadHelpHtml()}<p class="text-xs text-slate-500 leading-6 mt-2">קובץ עם כמה גיליונות? כל גיליון יכול להיות חטיבה (שם הגיליון = שם החטיבה).</p></div>
       <div class="card p-4"><h3 class="font-bold mb-2">📋 העתק-הדבק טבלה</h3>
         <textarea id="imp-paste" rows="4" class="inp mb-2 text-xs" placeholder="סמן טבלה בגוגל שיטס / אקסל (כולל שורת כותרות), העתק והדבק כאן"></textarea>
         <button data-action="imp-paste" class="btn btn-dark w-full justify-center">עבד טקסט</button></div>
@@ -1080,7 +1107,7 @@ function importStageView() {
       ${withH.length > 1 ? `<option value="all" ${imp.sheetMode === 'all' ? 'selected' : ''}>כל הגיליונות (${withH.length})</option>` : ''}
       ${sheets.map((s, i) => `<option value="${i}" ${imp.sheetMode === String(i) ? 'selected' : ''}>${esc(s.name)} (${s.rows.length} שורות)</option>`).join('')}</select></div>` : ''}
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 mb-4">
-      ${IMPORT_FIELDS.filter(f => !isBrig || (f.key !== 'brigade' && f.key !== 'command')).map(f => `<div><label class="lbl">${f.label}${f.key === 'name' || f.key === 'tz' ? ' *' : ''}</label><select data-impmap="${f.key}" class="inp !py-1.5 text-sm ${imp.mapping[f.key] ? '!border-emerald-400 bg-emerald-50' : ''}"><option value="">— לא לייבא —</option>${headers.map(h => `<option value="${esc(h)}" ${imp.mapping[f.key] === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></div>`).join('')}
+      ${IMPORT_FIELDS.filter(f => !isBrig || (f.key !== 'brigade' && f.key !== 'command')).map(f => `<div><label class="lbl">${f.label}${f.key === 'name' ? ' *' : ''}</label><select data-impmap="${f.key}" class="inp !py-1.5 text-sm ${imp.mapping[f.key] ? '!border-emerald-400 bg-emerald-50' : ''}"><option value="">— לא לייבא —</option>${headers.map(h => `<option value="${esc(h)}" ${imp.mapping[f.key] === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></div>`).join('')}
     </div>
     ${isBrig ? `<div class="rounded-xl bg-amber-50 p-3 mb-3 text-sm">כל הרשומות ייכנסו ל<b>${esc(lockB?.name || '')}</b>. ת"ז שכבר רשומה בחטיבה אחרת באותה הכשרה תדולג.</div>` : `    <div class="rounded-xl bg-slate-50 p-3 mb-3 space-y-2 text-sm">
       <div class="font-bold">שיוך לחטיבה:</div>
@@ -1294,13 +1321,14 @@ function exportXLSX() {
   downloadFile(`${curT().name}_${ymd()}.xlsx`, new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })]), 'application/octet-stream').then(ok => { if (ok) toast('קובץ האקסל נוצר ✓'); });
 }
 
+const bySetName = (x, y) => String(x.settlement || '').localeCompare(String(y.settlement || ''), 'he') || String(x.name || '').localeCompare(String(y.name || ''), 'he', { numeric: true });
 function brigadeWs(b) {
   const c = getCommand(b.commandId), s = calcStats([b]);
   const r2 = [[`${b.name} — ${c?.name || ''} — ${curT().name}`], [`תקן: ${s.target} · מוסמכים: ${s.cert} · יתרה: ${s.remaining} · עמידה: ${s.pct}%`],
-    ['#', 'שם מלא', 'ת"ז / מ"א', 'יישוב', 'תפקיד', 'סטטוס הכשרה', 'תאריך הסמכה', 'הערות', 'עודכן לאחרונה']];
-  traineesOf(b.id).sort((x, y) => x.name.localeCompare(y.name, 'he', { numeric: true })).forEach((t, i) => r2.push([i + 1, t.name, String(t.tz || ''), t.settlement, t.role, t.status, fmtDate(t.certDate), t.notes, fmtDateTime(t.updatedAt)]));
+    ['#', 'יישוב', 'שם ושם משפחה', 'מ"א', 'תפקיד', 'סטטוס הכשרה', 'תאריך הסמכה', 'הערות', 'עודכן לאחרונה']];
+  traineesOf(b.id).sort(bySetName).forEach((t, i) => r2.push([i + 1, t.settlement, t.name, String(t.tz || ''), t.role, t.status, fmtDate(t.certDate), t.notes, fmtDateTime(t.updatedAt)]));
   const w2 = XLSX.utils.aoa_to_sheet(r2);
-  w2['!cols'] = [{ wch: 5 }, { wch: 20 }, { wch: 13 }, { wch: 15 }, { wch: 10 }, { wch: 13 }, { wch: 13 }, { wch: 26 }, { wch: 16 }];
+  w2['!cols'] = [{ wch: 5 }, { wch: 15 }, { wch: 22 }, { wch: 12 }, { wch: 10 }, { wch: 13 }, { wch: 13 }, { wch: 26 }, { wch: 16 }];
   w2['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } }];
   w2['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 2, c: 0 }, e: { r: Math.max(r2.length - 1, 2), c: 8 } }) };
   return w2;
@@ -1330,7 +1358,7 @@ function openPdfModal() {
 const kpisHtml = (s, labels = ['תקן', 'מוסמכים', 'יתרה להסמכה', 'אחוז עמידה']) =>
   `<div class="kpis"><div class="kpi"><span>${labels[0]}</span><b>${s.target}</b></div><div class="kpi"><span>${labels[1]}</span><b class="g">${s.cert}</b></div><div class="kpi"><span>${labels[2]}</span><b class="${s.remaining ? pctClassRep(s.pct) : 'g'}">${s.remaining}</b></div><div class="kpi"><span>${labels[3]}</span><b class="${pctClassRep(s.pct)}">${s.pct}%</b></div></div>`;
 const DASH_THEAD = '<tr><th>פיקוד</th><th>חטיבה / גזרה</th><th>תקן</th><th>מוסמכים</th><th>בתהליך</th><th>רענון</th><th>יתרה</th><th>% עמידה</th></tr>';
-const BRIG_THEAD = '<tr><th>#</th><th>שם מלא</th><th>ת"ז / מ"א</th><th>יישוב</th><th>תפקיד</th><th>סטטוס</th><th>תאריך הסמכה</th><th>הערות</th></tr>';
+const BRIG_THEAD = '<tr><th>#</th><th>יישוב</th><th>שם ושם משפחה</th><th>מ"א</th><th>תפקיד</th><th>סטטוס</th><th>תאריך הסמכה</th><th>הערות</th></tr>';
 function dashRows(vis) {
   const rows = [];
   for (const c of DB.commands) {
@@ -1343,8 +1371,8 @@ function dashRows(vis) {
   return rows;
 }
 function brigadeRows(b) {
-  return traineesOf(b.id).sort((x, y) => x.name.localeCompare(y.name, 'he', { numeric: true })).map((t, i) =>
-    `<tr><td>${i + 1}</td><td>${esc(t.name)}</td><td>${esc(t.tz)}</td><td>${esc(t.settlement)}</td><td>${esc(t.role)}</td><td class="${t.status === 'מוסמך' ? 'g' : t.status === 'לא מוסמך' ? 'r' : 'o'}"><b>${esc(t.status)}</b></td><td>${fmtDate(t.certDate)}</td><td>${esc(t.notes)}</td></tr>`);
+  return traineesOf(b.id).sort(bySetName).map((t, i) =>
+    `<tr><td>${i + 1}</td><td>${esc(t.settlement)}</td><td>${esc(t.name)}</td><td>${esc(t.tz)}</td><td>${esc(t.role)}</td><td class="${t.status === 'מוסמך' ? 'g' : t.status === 'לא מוסמך' ? 'r' : 'o'}"><b>${esc(t.status)}</b></td><td>${fmtDate(t.certDate)}</td><td>${esc(t.notes)}</td></tr>`);
 }
 const brigadeTitle = b => `<h2>${esc(b.name)} <span style="font-weight:400;font-size:12px;color:#64748b">· ${esc(getCommand(b.commandId)?.name || '')}</span></h2>`;
 function reportHeadHtml(scope, bid) {
@@ -1431,12 +1459,13 @@ const actions = {
   'change-pw': changePassword,
   'open-training': el => openTraining(el.dataset.id),
   'brig-xlsx': el => exportBrigadeXLSX(el.dataset.bid),
+  'dl-template': downloadTemplate,
   'brig-pdf': el => buildPdf('brigade', el.dataset.bid),
   'add-training': addTraining,
   'rename-training': el => renameTraining(el.dataset.id),
   'delete-training': el => deleteTraining(el.dataset.id),
   'pick-training': el => { selectTraining(el.dataset.id); ui.imp = { parsed: null }; ui.search = ''; ui.fStatus = ''; ui.fRole = ''; render(); },
-  'open-tab': el => { ui.tab = el.dataset.tab; ui.imp = { parsed: null }; if (ui.tab === 'home') selectTraining(null); ui.search = ''; ui.fStatus = ''; ui.fRole = ''; ui.sort = { field: 'name', dir: 1 }; ui.userEdit = null; render(); window.scrollTo(0, 0); },
+  'open-tab': el => { ui.tab = el.dataset.tab; ui.imp = { parsed: null }; if (ui.tab === 'home') selectTraining(null); ui.search = ''; ui.fStatus = ''; ui.fRole = ''; ui.sort = { field: 'settlement', dir: 1 }; ui.userEdit = null; render(); window.scrollTo(0, 0); },
   'sort': el => { const f = el.dataset.field; ui.sort = ui.sort.field === f ? { field: f, dir: -ui.sort.dir } : { field: f, dir: 1 }; render(); },
   'add-row': el => addRow(el.dataset.bid),
   'delete-row': el => deleteRow(el.dataset.id),
