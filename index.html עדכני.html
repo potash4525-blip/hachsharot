@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מערכת מעקב הכשרות והסמכות</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style id="app-css">
+  body{font-family:'Heebo',Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+  .ltr{direction:ltr;text-align:left}
+  .card{background:#fff;border-radius:1rem;box-shadow:0 1px 3px rgba(15,23,42,.08);border:1px solid #e2e8f0}
+  .btn{display:inline-flex;align-items:center;gap:.35rem;padding:.5rem .85rem;border-radius:.65rem;font-size:.875rem;font-weight:600;transition:all .15s;border:1px solid transparent;cursor:pointer;white-space:nowrap;line-height:1.2}
+  .btn:active{transform:scale(.97)}
+  .btn-primary{background:#059669;color:#fff}.btn-primary:hover{background:#047857}
+  .btn-dark{background:#1e293b;color:#fff}.btn-dark:hover{background:#0f172a}
+  .btn-light{background:#fff;color:#1e293b;border-color:#cbd5e1}.btn-light:hover{background:#f1f5f9}
+  .btn-danger{background:#fef2f2;color:#b91c1c;border-color:#fecaca}.btn-danger:hover{background:#fee2e2}
+  .btn-danger-solid{background:#dc2626;color:#fff}.btn-danger-solid:hover{background:#b91c1c}
+  .btn-sm{padding:.3rem .6rem;font-size:.8rem;border-radius:.5rem}
+  .hbtn{display:inline-flex;align-items:center;gap:.3rem;padding:.4rem .7rem;border-radius:.6rem;font-size:.82rem;font-weight:600;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.15);white-space:nowrap}
+  .hbtn:hover{background:rgba(255,255,255,.22)}
+  .inp{border:1px solid #cbd5e1;border-radius:.6rem;padding:.5rem .7rem;font-size:.9rem;background:#fff;width:100%;outline:none;transition:box-shadow .15s,border-color .15s}
+  .inp:focus{border-color:#059669;box-shadow:0 0 0 3px rgba(5,150,105,.18)}
+  .lbl{display:block;font-size:.8rem;font-weight:600;color:#475569;margin-bottom:.25rem}
+  .chip{display:inline-flex;align-items:center;gap:.25rem;padding:.15rem .55rem;border-radius:999px;font-size:.78rem;font-weight:700}
+  /* גיליון בסגנון אקסל */
+  .sheet table{border-collapse:separate;border-spacing:0}
+  .sheet th,.sheet td{border-left:1px solid #dbe2ea;border-bottom:1px solid #dbe2ea}
+  .sheet th{background:#eef2f7;position:sticky;top:0;z-index:2;font-weight:700;font-size:12.5px;color:#334155;white-space:nowrap;padding:7px 8px;text-align:right;user-select:none}
+  .sheet th.sortable{cursor:pointer}.sheet th.sortable:hover{background:#e2e8f0}
+  .sheet td{padding:0;background:#fff;vertical-align:middle}
+  .sheet td input,.sheet td select{width:100%;border:0;background:transparent;padding:7px 8px;font-size:14px;outline:none;min-width:0;font-family:inherit}
+  .sheet td select{cursor:pointer}
+  .sheet td input:focus,.sheet td select:focus{box-shadow:inset 0 0 0 2px #059669;background:#f0fdf4}
+  .sheet tbody tr:hover td{background:#f8fafc}
+  .sheet .rownum{background:#f1f5f9 !important;color:#64748b;text-align:center;font-size:12px;width:38px;min-width:38px}
+  .sheet .ro{padding:7px 8px}
+  .tabs::-webkit-scrollbar{height:5px}.tabs::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:9px}
+  .tab{display:flex;align-items:center;gap:6px;padding:.55rem .95rem;border-radius:.65rem .65rem 0 0;background:#e2e8f0;white-space:nowrap;font-size:.84rem;font-weight:600;color:#475569;border:1px solid #cbd5e1;border-bottom:0}
+  .tab:hover{background:#f1f5f9}
+  .tab-active{background:#fff !important;color:#047857;box-shadow:inset 0 3px 0 #059669}
+  .safe-bottom{padding-bottom:env(safe-area-inset-bottom)}
+  /* דוח PDF / הדפסה */
+  .report{font-family:'Heebo',Arial,sans-serif;color:#0f172a;background:#fff;direction:rtl}
+  .report .rep-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #059669;padding-bottom:8px;margin-bottom:14px}
+  .report .rep-title{font-size:22px;font-weight:800}
+  .report .rep-sub{font-size:13px;color:#475569}
+  .report .rep-meta{font-size:11px;color:#64748b;text-align:left}
+  .report h2{font-size:16px;font-weight:800;margin:14px 0 6px;color:#064e3b}
+  .report h3{font-size:14px;font-weight:700;margin:10px 0 4px}
+  .report table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:8px}
+  .report th,.report td{border:1px solid #cbd5e1;padding:4px 6px;text-align:right}
+  .report th{background:#e2e8f0;font-weight:700}
+  .report tr.sum td{background:#f1f5f9;font-weight:800}
+  .report tr.nat td{background:#064e3b;color:#fff;font-weight:800}
+  .report .kpis{display:flex;gap:8px;margin-bottom:10px}
+  .report .kpi{flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px}
+  .report .kpi b{display:block;font-size:18px}
+  .report .kpi span{font-size:11px;color:#475569}
+  .g{color:#15803d}.o{color:#c2410c}.r{color:#b91c1c}
+  #print-area{display:none}
+  @media print{
+    body{background:#fff !important}
+    body>*:not(#print-area){display:none !important}
+    #print-area{display:block !important}
+    @page{size:A4;margin:12mm}
+    .pdf-break{page-break-before:always;break-before:page}
+    tr{page-break-inside:avoid}
+  }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+<div id="app"></div>
+<div id="modal-root"></div>
+<div id="toast-root" class="fixed top-16 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none"></div>
+<div id="print-area"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   מערכת מעקב הכשרות והסמכות — רבש"צים / חמ"ליסטים
+   קובץ יחיד: HTML + Tailwind + SheetJS + html2canvas/jsPDF
+   שמירה: LocalStorage (שכבת Store מבודדת — מוכנה להחלפה ב-Supabase)
+   ===================================================================== */
+
+// ===================== קבועים =====================
+const ROLES = ['רבש"ץ', 'חמ"ליסט', 'סגן'];
+const STATUSES = ['מוסמך', 'בתהליך', 'לא מוסמך', 'נדרש רענון'];
+const STATUS_STYLE = {
+  'מוסמך': 'bg-green-100 text-green-800',
+  'בתהליך': 'bg-amber-100 text-amber-800',
+  'לא מוסמך': 'bg-red-100 text-red-800',
+  'נדרש רענון': 'bg-violet-100 text-violet-800'
+};
+const ROLE_LABEL = { super: 'מנהל על', admin: 'מנהל', brigade: 'משתמש חטיבה' };
+const FIELDS = [
+  { key: 'name', label: 'שם מלא' },
+  { key: 'tz', label: 'ת"ז / מ"א' },
+  { key: 'settlement', label: 'יישוב' },
+  { key: 'role', label: 'תפקיד' },
+  { key: 'status', label: 'סטטוס הכשרה' },
+  { key: 'certDate', label: 'תאריך הסמכה' },
+  { key: 'notes', label: 'הערות' }
+];
+const IMPORT_FIELDS = [...FIELDS, { key: 'brigade', label: 'חטיבה / גזרה' }, { key: 'command', label: 'פיקוד' }];
+const SYNONYMS = {
+  name: ['שם מלא', 'שם', 'שם החניך', 'שם ושם משפחה', 'שם פרטי ומשפחה', 'full name', 'name'],
+  tz: ['ת"ז', 'תז', 'ת.ז', 'תעודת זהות', 'מ"א', 'מא', 'מספר אישי', 'ת"ז / מ"א', 'id'],
+  settlement: ['יישוב', 'ישוב', 'מקום מגורים', 'settlement'],
+  role: ['תפקיד', 'role'],
+  status: ['סטטוס הכשרה', 'סטטוס', 'מצב הכשרה', 'מצב', 'הסמכה', 'status'],
+  certDate: ['תאריך הסמכה', 'תאריך', 'date'],
+  notes: ['הערות', 'הערה', 'notes'],
+  brigade: ['חטיבה / גזרה', 'חטיבה', 'גזרה', 'תת חלוקה', 'brigade'],
+  command: ['פיקוד', 'command']
+};
+
+// ===================== חיבור לשרת (Supabase) =====================
+// כל הנתונים נשמרים בשרת. הדפדפן מדבר רק עם פונקציות מאובטחות (app_*) שבודקות התחברות והרשאות.
+const SUPA_URL = 'https://eavvvneyusxibiqbpouu.supabase.co';
+const SUPA_KEY = 'sb_publishable_ahMw90-gOVrOa9Q6ahTjqA_XrPvSyUH'; // מפתח ציבורי — מותר בדפדפן
+const TOKEN_KEY = 'hk_token_v2';
+let TOKEN = (() => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } })();
+function setToken(t) { TOKEN = t || ''; try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) { } }
+const ERR_TEXT = {
+  unauthorized: 'פג תוקף ההתחברות — התחבר מחדש',
+  forbidden: 'אין לך הרשאה לפעולה זו',
+  bad_login: 'שם משתמש או סיסמה שגויים',
+  bad_link: 'קישור הכניסה אינו תקף (ייתכן שהסיסמה אופסה)',
+  tz_other_brigade: 'ת"ז זו כבר רשומה בחטיבה אחרת — פנה למנהל המערכת',
+  brigade_exists: 'קיימת כבר חטיבה בשם זה',
+  empty_name: 'יש להזין שם',
+  bad_username: 'שם משתמש לא תקין (2-32 תווים, ללא רווחים)',
+  username_taken: 'שם המשתמש תפוס',
+  short_password6: 'הסיסמה חייבת להכיל לפחות 6 תווים',
+  short_password: 'סיסמה חייבת להכיל לפחות 4 תווים',
+  same_password: 'הסיסמה החדשה חייבת להיות שונה מהסיסמה הזמנית',
+  must_change: 'יש לקבוע סיסמה אישית קודם',
+  wrong_password: 'הסיסמה הנוכחית שגויה',
+  last_super: 'לא ניתן למחוק את מנהל העל האחרון',
+  bad_brigade: 'בחר חטיבה',
+  bad_command: 'פיקוד לא תקין',
+  'Could not find the function': 'השרת לא מוכן — יש להריץ את קובץ ה-SQL ב-Supabase'
+};
+function errText(msg) {
+  msg = String(msg || '');
+  if (msg.startsWith('duplicate_tz|')) { const [, n, b] = msg.split('|'); return `ת"ז זו כבר קיימת (${n} · ${b})`; }
+  for (const k in ERR_TEXT) if (msg.includes(k)) return ERR_TEXT[k];
+  return msg;
+}
+let ONLINE = true;
+const netCls = () => `inline-block w-2 h-2 rounded-full shrink-0 ${ONLINE ? 'bg-emerald-400' : 'bg-red-500'}`;
+function setOnline(v) { if (ONLINE === v) return; ONLINE = v; const d = $('#net-ind'); if (d) { d.className = netCls(); d.title = v ? 'מחובר לשרת' : 'אין חיבור לשרת'; } if (!v) toast('אין חיבור לשרת', 'err'); }
+async function api(fn, params = {}) {
+  let res;
+  try {
+    res = await fetch(`${SUPA_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SUPA_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(params) });
+  } catch (e) { setOnline(false); throw new Error('אין חיבור לשרת — בדוק את האינטרנט'); }
+  setOnline(true);
+  const txt = await res.text(); let data = null;
+  try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
+  if (!res.ok) {
+    const raw = (data && data.message) || ('שגיאת שרת ' + res.status);
+    if (raw.includes('unauthorized') && fn !== 'app_login') { setToken(''); me = null; DB = null; ui.imp = { parsed: null }; render(); }
+    if (raw.includes('must_change')) { loadState().then(render).catch(() => { }); }
+    const err = new Error(errText(raw)); err.raw = raw; throw err;
+  }
+  return data;
+}
+const call = (fn, params = {}) => api(fn, { p_token: TOKEN, ...params });
+async function mutate(fn, params) { const r = await call(fn, params); flashSaved(); return r; }
+const fail = e => toast((e && e.message) || String(e), 'err');
+async function loadState() {
+  const s = await call('app_state');
+  DB = { commands: s.commands || [], trainings: s.trainings || [], brigades: s.brigades || [], targets: s.targets || [], trainees: s.trainees || [], users: s.users || [], meta: s.meta || {}, rev: s.rev };
+  me = s.me;
+  if (ui.training && !DB.trainings.some(t => t.id === ui.training)) ui.training = null;
+  if (!ui.training && me.role === 'brigade') ui.training = DB.trainings[0]?.id || null;
+  if (!ui.training && ['dashboard', 'import'].includes(ui.tab) || (!ui.training && ui.tab.startsWith('b:'))) ui.tab = 'home';
+}
+function softRender() {
+  const y = window.scrollY, sh = $('.sheet') ? $('.sheet').scrollTop : 0;
+  render();
+  window.scrollTo(0, y); const s2 = $('.sheet'); if (s2) s2.scrollTop = sh;
+}
+async function reloadAndRender() { await loadState(); softRender(); }
+// סנכרון חי: בדיקת שינויים בשרת כל 8 שניות (לא מפריע באמצע הקלדה)
+let POLL_BUSY = false;
+setInterval(async () => {
+  if (!me || me.mustChange || !TOKEN || !DB || document.hidden || POLL_BUSY) return;
+  const a = document.activeElement;
+  if (a && a.matches && a.matches('input,select,textarea')) return;
+  if ($('#modal-root').children.length) return;
+  POLL_BUSY = true;
+  try { const r = await call('app_rev'); if (r !== DB.rev) await reloadAndRender(); } catch (e) { } finally { POLL_BUSY = false; }
+}, 8000);
+
+// ===================== מצב גלובלי =====================
+let DB = null;      // מסד הנתונים
+let me = null;      // המשתמש המחובר
+const ui = {
+  tab: 'home', search: '', fStatus: '', fRole: '',
+  training: (() => { try { return localStorage.getItem('hk_training_sel') || null; } catch (e) { return null; } })(),
+  sort: { field: 'name', dir: 1 },
+  imp: { parsed: null }, userEdit: null
+};
+
+// ===================== עזרים =====================
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const ymd = today;
+const fmtDate = s => { if (!s) return ''; const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : s; };
+const fmtDateTime = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' }); };
+const normH = s => String(s ?? '').toLowerCase().replace(/[\s"'״׳`.\-_/\\|()]/g, '');
+const tzKey = v => String(v ?? '').replace(/[^\dA-Za-z]/g, '').replace(/^0+/, '').toLowerCase();
+
+
+function toast(msg, type = 'ok') {
+  const el = document.createElement('div');
+  el.className = `px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white pointer-events-auto ${type === 'err' ? 'bg-red-600' : 'bg-slate-800'}`;
+  el.style.transition = 'opacity .3s';
+  el.textContent = msg;
+  $('#toast-root').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; }, 2800);
+  setTimeout(() => el.remove(), 3200);
+}
+function flashSaved() {
+  const s = $('#save-ind'); if (!s) return;
+  s.classList.remove('opacity-0'); clearTimeout(s._t);
+  s._t = setTimeout(() => s.classList.add('opacity-0'), 1300);
+}
+// הורדת קבצים: בתוך דף Claude משתמשים ביכולת downloads, בכל מקום אחר — הורדה רגילה
+let DL = null;
+(async () => { try { if (window.claude && window.claude.use) { DL = await window.claude.use('downloads'); if (DL && me) render(); } } catch (e) { } })();
+async function downloadFile(name, content, mime) {
+  const blob = content instanceof Blob ? content : new Blob([content], { type: mime });
+  if (DL) {
+    try { await DL.save({ filename: name, data: blob }); return true; }
+    catch (e) { if (e && e.code !== 'declined') toast('ההורדה נכשלה: ' + (e.message || e.code), 'err'); return false; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  return true;
+}
+
+// ===================== מודאלים =====================
+function openModal(title, body, buttons = [{ label: 'סגור' }], wide = false) {
+  const el = document.createElement('div');
+  el.className = 'fixed inset-0 z-50 bg-slate-900/50 grid place-items-center p-3';
+  el.innerHTML = `<div class="card w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} max-h-[90vh] overflow-auto">
+    <div class="flex justify-between items-center p-4 border-b"><h3 class="font-bold text-lg">${esc(title)}</h3>
+    <button class="close-x text-2xl leading-none text-slate-400 hover:text-slate-700 px-2">×</button></div>
+    <div class="p-4">${body}</div>
+    <div class="flex flex-wrap gap-2 p-4 border-t bg-slate-50 rounded-b-2xl">${buttons.map((b, i) => `<button data-mbtn="${i}" class="btn ${b.cls || 'btn-light'}">${b.label}</button>`).join('')}</div></div>`;
+  const close = () => el.remove();
+  el.addEventListener('click', e => {
+    if (e.target === el || e.target.closest('.close-x')) return close();
+    const bb = e.target.closest('[data-mbtn]');
+    if (bb) { const b = buttons[+bb.dataset.mbtn]; let r; if (b.action) r = b.action(el); if (r !== false) close(); }
+  });
+  $('#modal-root').appendChild(el);
+  return el;
+}
+function confirmBox(msg, onYes, yesLabel = 'אישור', danger = true) {
+  openModal('אישור פעולה', `<p class="leading-7">${msg}</p>`, [{ label: yesLabel, cls: danger ? 'btn-danger-solid' : 'btn-primary', action: onYes }, { label: 'ביטול' }]);
+}
+function promptBox(title, label, onOk, { type = 'text', value = '' } = {}) {
+  const el = openModal(title, `<label class="lbl">${label}</label><input id="prompt-inp" class="inp" type="${type}" value="${esc(value)}">`,
+    [{ label: 'שמור', cls: 'btn-primary', action: m => onOk(m.querySelector('#prompt-inp').value) }, { label: 'ביטול' }]);
+  setTimeout(() => el.querySelector('#prompt-inp')?.focus(), 50);
+}
+
+
+// ===================== גישה לנתונים והרשאות =====================
+const getBrigade = id => DB.brigades.find(b => b.id === id);
+const getCommand = id => DB.commands.find(c => c.id === id);
+const traineesOf = (bid, tid = ui.training) => DB.trainees.filter(t => t.brigadeId === bid && t.trainingId === tid);
+const getTraining = id => DB.trainings.find(t => t.id === id);
+const curT = () => getTraining(ui.training);
+const getTarget = (tid, bid) => { const g = DB.targets.find(x => x.trainingId === tid && x.brigadeId === bid); return g ? +g.target || 0 : 0; };
+function selectTraining(id) { ui.training = id; try { id ? localStorage.setItem('hk_training_sel', id) : localStorage.removeItem('hk_training_sel'); } catch (e) { } }
+const isSuper = () => me && me.role === 'super';
+function brigadeVisible(b) {
+  if (!b || !me) return false;
+  if (me.role === 'super') return true;
+  if (me.role === 'brigade') return b.id === me.brigadeId;
+  const p = me.perms || {};
+  if (p.scopeType === 'all') return true;
+  if (p.scopeType === 'commands') return (p.scopeIds || []).includes(b.commandId);
+  if (p.scopeType === 'brigades') return (p.scopeIds || []).includes(b.id);
+  return false;
+}
+function visibleBrigades() {
+  const order = DB.commands.map(c => c.id);
+  return DB.brigades.filter(brigadeVisible).sort((a, b) => order.indexOf(a.commandId) - order.indexOf(b.commandId));
+}
+function can(action) {
+  if (!me) return false;
+  if (me.role === 'super') return true;
+  if (me.role === 'brigade') return action === 'edit' || action === 'add' || action === 'import';
+  const p = me.perms || {};
+  switch (action) {
+    case 'edit': case 'add': case 'targets': return !!p.canEdit;
+    case 'delete': return !!p.canDelete;
+    case 'import': return !!p.canImport;
+    case 'export': return !!p.canExport;
+    default: return false; // structure / users / backup — מנהל על בלבד
+  }
+}
+function calcStats(bs, tid = ui.training) {
+  const s = { target: 0, cert: 0, inProg: 0, refresh: 0, notCert: 0, total: 0, remaining: 0, pct: 0 };
+  for (const b of bs) {
+    const list = traineesOf(b.id, tid); const tg = getTarget(tid, b.id);
+    const cert = list.filter(t => t.status === 'מוסמך').length;
+    s.target += tg; s.cert += cert; s.total += list.length;
+    s.inProg += list.filter(t => t.status === 'בתהליך').length;
+    s.refresh += list.filter(t => t.status === 'נדרש רענון').length;
+    s.notCert += list.filter(t => t.status === 'לא מוסמך').length;
+    s.remaining += Math.max(tg - cert, 0);
+  }
+  s.pct = s.target ? Math.round(s.cert / s.target * 100) : 0;
+  return s;
+}
+const pctTxt = p => p >= 90 ? 'text-green-700' : p >= 60 ? 'text-orange-600' : 'text-red-600';
+const pctBar = p => p >= 90 ? 'bg-green-500' : p >= 60 ? 'bg-orange-400' : 'bg-red-500';
+const remainChip = (rem, p) => rem === 0 ? 'bg-green-100 text-green-800' : p >= 60 ? 'bg-orange-100 text-orange-800' : 'bg-red-100 text-red-800';
+const pctClassRep = p => p >= 90 ? 'g' : p >= 60 ? 'o' : 'r';
+function progressBar(p) {
+  return `<div class="flex items-center gap-2"><div class="flex-1 h-2.5 bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${pctBar(p)} rounded-full" style="width:${Math.min(p, 100)}%"></div></div><span class="text-sm font-extrabold ${pctTxt(p)} w-11 text-left">${p}%</span></div>`;
+}
+
+// ===================== התחברות =====================
+async function login(form) {
+  const fd = new FormData(form); const btn = form.querySelector('button');
+  btn.disabled = true; btn.textContent = 'מתחבר...';
+  try {
+    const r = await api('app_login', { p_username: String(fd.get('username') || '').trim(), p_password: String(fd.get('password') || '') });
+    setToken(r.token); await loadState(); if (me.role !== 'brigade') ui.tab = ui.training ? 'dashboard' : 'home'; render();
+  } catch (e) {
+    const er = $('#login-err'); if (er) { er.textContent = e.message; er.classList.remove('hidden'); }
+    btn.disabled = false; btn.textContent = 'כניסה למערכת';
+  }
+}
+async function logout() {
+  const t = TOKEN; setToken(''); me = null; DB = null; ui.imp = { parsed: null }; render();
+  try { await api('app_logout', { p_token: t }); } catch (e) { }
+}
+function changePassword() {
+  openModal('שינוי סיסמה', `<div class="space-y-3">
+    <div><label class="lbl">סיסמה נוכחית</label><input id="cp-cur" type="password" class="inp ltr"></div>
+    <div><label class="lbl">סיסמה חדשה (לפחות 6 תווים)</label><input id="cp-new" type="password" class="inp ltr"></div>
+    <div><label class="lbl">אימות סיסמה חדשה</label><input id="cp-new2" type="password" class="inp ltr"></div></div>`,
+    [{ label: 'שמור סיסמה', cls: 'btn-primary', action: m => {
+      const cur = m.querySelector('#cp-cur').value, n1 = m.querySelector('#cp-new').value, n2 = m.querySelector('#cp-new2').value;
+      if (n1.length < 6) { toast('הסיסמה חייבת להכיל לפחות 6 תווים', 'err'); return false; }
+      if (n1 !== n2) { toast('הסיסמאות אינן תואמות', 'err'); return false; }
+      mutate('app_change_password', { p_old: cur, p_new: n1 }).then(async () => { toast('הסיסמה עודכנה ✓'); await reloadAndRender(); }).catch(fail);
+    } }, { label: 'ביטול' }]);
+}
+
+// ===================== תצוגות =====================
+function render() {
+  const app = $('#app');
+  if (!me) {
+    app.innerHTML = TOKEN ? `<div class="min-h-screen grid place-items-center text-slate-500"><div class="text-center"><div class="w-10 h-10 mx-auto border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3"></div>טוען נתונים מהשרת...</div></div>` : loginView();
+    if (!TOKEN) setTimeout(() => $('#login-form input')?.focus(), 30);
+    return;
+  }
+  if (me.mustChange) { app.innerHTML = forcedPwView(); setTimeout(() => $('#forced-pw-form input')?.focus(), 30); return; }
+  if (me.role === 'brigade') { app.innerHTML = headerView() + portalView(); refreshTable(); return; }
+  const tabs = getTabs();
+  if (!tabs.find(t => t.id === ui.tab)) ui.tab = ui.training ? 'dashboard' : 'home';
+  app.innerHTML = headerView() + `<main class="max-w-7xl mx-auto p-3 sm:p-5 pb-28">${mainView()}</main>` + tabsView(tabs);
+  refreshTable();
+  $('.tab-active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+
+function forcedPwView() {
+  return `<div class="min-h-screen grid place-items-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900">
+    <div class="w-full max-w-sm">
+      <div class="text-center text-white mb-5"><div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-500 grid place-items-center text-2xl mb-3">🔑</div>
+        <h1 class="text-xl font-extrabold">שלום ${esc(me.displayName || me.username)}</h1>
+        <p class="text-slate-300 text-sm mt-1 leading-6">זו כניסה ראשונה, או שהסיסמה שלך אופסה.<br>קבע סיסמה אישית כדי להמשיך.</p></div>
+      <form id="forced-pw-form" class="card p-6 space-y-4">
+        <div><label class="lbl">סיסמה חדשה (לפחות 6 תווים)</label><input name="p1" type="password" class="inp ltr" autocomplete="new-password"></div>
+        <div><label class="lbl">אימות סיסמה</label><input name="p2" type="password" class="inp ltr" autocomplete="new-password"></div>
+        <div id="fp-err" class="text-sm text-red-600 font-semibold hidden"></div>
+        <button class="btn btn-primary w-full justify-center !py-3 text-base">שמור והמשך</button>
+        <button type="button" data-action="logout" class="btn btn-light w-full justify-center">יציאה</button>
+      </form>
+      <p class="mt-4 text-center text-xs text-slate-400">את הסיסמה האישית רק אתה יודע — גם מנהל המערכת לא רואה אותה</p>
+    </div></div>`;
+}
+async function forcedPw(form) {
+  const fd = new FormData(form); const p1 = String(fd.get('p1') || ''), p2 = String(fd.get('p2') || '');
+  const er = $('#fp-err'); const show = m => { er.textContent = m; er.classList.remove('hidden'); };
+  if (p1.length < 6) return show('הסיסמה חייבת להכיל לפחות 6 תווים');
+  if (p1 !== p2) return show('הסיסמאות אינן תואמות');
+  const btn = form.querySelector('button'); btn.disabled = true; btn.textContent = 'שומר...';
+  try { await call('app_change_password', { p_old: '', p_new: p1 }); await loadState(); toast('הסיסמה נקבעה ✓ ברוך הבא'); render(); }
+  catch (e) { show(e.message); btn.disabled = false; btn.textContent = 'שמור והמשך'; }
+}
+function loginView() {
+  const hint = `<p class="mt-4 text-center text-xs text-slate-400">🔒 חיבור מאובטח לשרת · הנתונים מסונכרנים בין כל המכשירים</p>`;
+  return `<div class="min-h-screen grid place-items-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900">
+    <div class="w-full max-w-sm">
+      <div class="text-center text-white mb-6">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-500 grid place-items-center text-3xl font-black shadow-lg mb-3">✓</div>
+        <h1 class="text-2xl font-extrabold">מערכת מעקב הכשרות</h1>
+        <p class="text-slate-300 text-sm mt-1">רבש"צים · חמ"ליסטים · סגנים</p>
+      </div>
+      <form id="login-form" class="card p-6 space-y-4">
+        <div><label class="lbl">שם משתמש</label><input name="username" class="inp ltr" autocomplete="username" autocapitalize="none"></div>
+        <div><label class="lbl">סיסמה</label><input name="password" type="password" class="inp ltr" autocomplete="current-password"></div>
+        <div id="login-err" class="text-sm text-red-600 font-semibold hidden"></div>
+        <button class="btn btn-primary w-full justify-center !py-3 text-base">כניסה למערכת</button>
+      </form>${hint}
+    </div></div>`;
+}
+
+function headerView() {
+  const defaultPw = !!me.mustChange;
+  const exp = me.role !== 'brigade' && can('export') && curT() ? `<button data-action="export-xlsx" class="hbtn">📊 אקסל</button><button data-action="export-pdf" class="hbtn">📄 PDF</button>` : '';
+  return `<header class="bg-gradient-to-l from-slate-900 to-slate-700 text-white sticky top-0 z-30 shadow">
+    <div class="max-w-7xl mx-auto px-3 py-2 flex flex-wrap items-center gap-2">
+      <div class="flex items-center gap-2 flex-1 min-w-[150px]">
+        <div class="w-9 h-9 rounded-lg bg-emerald-500 grid place-items-center font-black shrink-0">✓</div>
+        <div class="min-w-0"><div class="font-bold leading-tight truncate">מעקב הכשרות והסמכות</div>
+        <div class="text-[11px] text-slate-300 truncate flex items-center gap-1.5"><span id="net-ind" class="${netCls()}" title="מחובר לשרת"></span>${esc(me.displayName || me.username)} · ${ROLE_LABEL[me.role]}</div></div>
+        <span id="save-ind" class="opacity-0 transition-opacity text-[11px] bg-emerald-500/90 rounded-full px-2 py-0.5">נשמר ✓</span>
+      </div>
+      ${exp}
+      <button data-action="change-pw" class="hbtn" title="שינוי סיסמה">🔑 סיסמה</button>
+      <button data-action="logout" class="hbtn">יציאה ⇦</button>
+    </div>
+    ${defaultPw ? `<div class="bg-amber-400 text-amber-950 text-sm font-semibold"><div class="max-w-7xl mx-auto px-3 py-1.5 flex items-center gap-2 flex-wrap">⚠ אתה משתמש בסיסמת ההתחלה — יש לשנות אותה עכשיו. <button data-action="change-pw" class="underline font-bold">שנה עכשיו</button></div></div>` : ''}
+  </header>`;
+}
+
+function getTabs() {
+  const tabs = [{ id: 'home', label: '🏠 כל ההכשרות' }];
+  if (curT()) {
+    tabs.push({ id: 'dashboard', label: '📊 ' + curT().name });
+    for (const c of DB.commands) for (const b of visibleBrigades().filter(x => x.commandId === c.id)) tabs.push({ id: 'b:' + b.id, label: b.name, dot: c.color });
+    if (can('import')) tabs.push({ id: 'import', label: '⬇ ייבוא / סנכרון' });
+  }
+  if (isSuper()) { tabs.push({ id: 'users', label: '👥 ניהול משתמשים' }); tabs.push({ id: 'backup', label: '💾 גיבוי והגדרות' }); }
+  return tabs;
+}
+function tabsView(tabs) {
+  return `<nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-200/95 backdrop-blur border-t border-slate-300 safe-bottom">
+    <div class="tabs flex gap-1 overflow-x-auto px-2 pt-1.5">${tabs.map(t => `<button data-action="open-tab" data-tab="${esc(t.id)}" class="tab ${ui.tab === t.id ? 'tab-active' : ''}">${t.dot ? `<span class="w-2 h-2 rounded-full ${t.dot}"></span>` : ''}${esc(t.label)}</button>`).join('')}</div></nav>`;
+}
+function mainView() {
+  if (ui.tab === 'home' || !curT() && (ui.tab === 'dashboard' || ui.tab === 'import' || ui.tab.startsWith('b:'))) return homeView();
+  if (ui.tab === 'dashboard') return dashboardView();
+  if (ui.tab.startsWith('b:')) { const b = getBrigade(ui.tab.slice(2)); return b ? sheetView(b) : dashboardView(); }
+  if (ui.tab === 'import') return importView();
+  if (ui.tab === 'users') return usersView();
+  if (ui.tab === 'backup') return backupView();
+  return dashboardView();
+}
+
+// ---------- עמוד ראשי: הכשרות ----------
+function homeView() {
+  const vis = visibleBrigades();
+  const cards = DB.trainings.map(t => {
+    const s = calcStats(vis, t.id); const n = DB.trainees.filter(x => x.trainingId === t.id).length;
+    return `<div class="card p-4 flex flex-col gap-3">
+      <div class="flex items-start justify-between gap-2"><div class="min-w-0"><h2 class="text-lg font-black leading-tight">${esc(t.name)}</h2><div class="text-xs text-slate-500 mt-0.5">${n} רשומים · ${vis.length} חטיבות</div></div>
+        ${isSuper() ? `<div class="flex gap-1 shrink-0"><button data-action="rename-training" data-id="${t.id}" class="btn btn-light btn-sm" title="שנה שם">✎</button><button data-action="delete-training" data-id="${t.id}" class="btn btn-danger btn-sm" title="מחק">🗑</button></div>` : ''}</div>
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="rounded-xl bg-slate-50 p-2"><div class="text-xl font-black">${s.target}</div><div class="text-[11px] text-slate-500">תקן</div></div>
+        <div class="rounded-xl bg-green-50 p-2"><div class="text-xl font-black text-green-700">${s.cert}</div><div class="text-[11px] text-slate-500">מוסמכים</div></div>
+        <div class="rounded-xl p-2 ${remainChip(s.remaining, s.pct)}"><div class="text-xl font-black">${s.remaining}</div><div class="text-[11px]">יתרה</div></div></div>
+      ${progressBar(s.pct)}
+      <button data-action="open-training" data-id="${t.id}" class="btn btn-primary justify-center !py-2.5">פתח מעקב ←</button></div>`;
+  }).join('');
+  return `<h1 class="text-2xl font-black mb-1">הכשרות</h1><p class="text-sm text-slate-500 mb-4">בחר הכשרה כדי לראות את הדשבורד, החטיבות והתקנים שלה. לכל הכשרה רשימת חניכים ותקנים נפרדים.</p>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${cards || '<div class="card p-6 text-center text-slate-400">אין עדיין הכשרות</div>'}</div>
+    ${isSuper() ? `<div class="card p-4 mt-4"><div class="font-bold mb-2">➕ הכשרה חדשה</div><div class="flex flex-wrap gap-2"><input id="nt-name" class="inp !w-auto flex-1 min-w-[180px]" placeholder="למשל: קורס חמ&quot;ל, רענון שנתי, עזרה ראשונה"><button data-action="add-training" class="btn btn-primary">+ הוסף</button></div></div>` : ''}`;
+}
+function openTraining(id) { selectTraining(id); ui.tab = 'dashboard'; ui.imp = { parsed: null }; render(); window.scrollTo(0, 0); }
+async function addTraining() {
+  const name = ($('#nt-name')?.value || '').trim(); if (!name) return toast('יש להזין שם הכשרה', 'err');
+  try { const t = await mutate('app_save_training', { p: { name } }); DB.trainings.push(t); toast('ההכשרה נוספה ✓ — הגדר תקנים בדשבורד שלה'); openTraining(t.id); } catch (e) { fail(e); }
+}
+function renameTraining(id) {
+  const t = getTraining(id);
+  promptBox('שינוי שם הכשרה', 'שם חדש', v => {
+    v = v.trim(); if (!v) { toast('שם ריק', 'err'); return false; }
+    mutate('app_save_training', { p: { id, name: v } }).then(r => { t.name = r.name; softRender(); }).catch(fail);
+  }, { value: t.name });
+}
+function deleteTraining(id) {
+  const t = getTraining(id); const n = DB.trainees.filter(x => x.trainingId === id).length;
+  confirmBox(`למחוק את ההכשרה <b>${esc(t.name)}</b>?<br>יימחקו גם <b>${n}</b> רשומות החניכים והתקנים שלה. לא ניתן לבטל (מומלץ לייצא גיבוי קודם).`, () => {
+    mutate('app_delete_training', { p_id: id }).then(async () => { if (ui.training === id) selectTraining(null); ui.tab = 'home'; await reloadAndRender(); toast('ההכשרה נמחקה'); }).catch(fail);
+  }, 'מחק לצמיתות');
+}
+
+// ---------- דשבורד ----------
+function statCard(label, value, icon, extra = '') {
+  return `<div class="card p-4"><div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">${label}</span><span class="text-xl">${icon}</span></div><div class="text-3xl font-black mt-1 ${extra}">${value}</div></div>`;
+}
+function dashboardView() {
+  const vis = visibleBrigades(), nat = calcStats(vis);
+  const scopeLbl = isSuper() || (me.perms || {}).scopeType === 'all' ? 'סיכום ארצי' : 'סיכום תחום ההרשאה שלך';
+  let html = `<div class="flex items-end justify-between mb-3 flex-wrap gap-2"><div><div class="text-xs font-semibold text-emerald-700">דשבורד</div><h1 class="text-2xl font-black text-slate-800">${esc(curT().name)}</h1><div class="text-sm text-slate-500">${scopeLbl} · ${vis.length} חטיבות/גזרות · ${nat.total} רשומים</div></div></div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      ${statCard('תקן / יעד מוסמכים', nat.target, '🎯')}
+      ${statCard('מוסמכים בפועל', nat.cert, '✅', 'text-green-700')}
+      ${statCard('יתרה להסמכה', nat.remaining, '⏳', nat.remaining === 0 ? 'text-green-700' : pctTxt(nat.pct))}
+      <div class="card p-4"><div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">אחוז עמידה ביעד</span><span class="text-xl">📈</span></div><div class="text-3xl font-black mt-1 ${pctTxt(nat.pct)}">${nat.pct}%</div><div class="mt-2 h-2 bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${pctBar(nat.pct)}" style="width:${Math.min(nat.pct, 100)}%"></div></div></div>
+    </div>`;
+  for (const c of DB.commands) {
+    const bs = vis.filter(b => b.commandId === c.id);
+    if (!bs.length && !isSuper()) continue;
+    html += commandCard(c, bs);
+  }
+  return html;
+}
+function commandCard(c, bs) {
+  const s = calcStats(bs);
+  const rows = bs.map(b => {
+    const st = calcStats([b]);
+    return `<tr class="border-t border-slate-100 hover:bg-slate-50">
+      <td class="p-2.5"><button data-action="open-tab" data-tab="b:${b.id}" class="font-bold text-right hover:text-emerald-700 hover:underline">${esc(b.name)}</button><div class="text-[11px] text-slate-400">${st.total} רשומים</div></td>
+      <td class="p-2 w-24">${can('targets') ? `<input type="number" min="0" inputmode="numeric" class="inp text-center !py-1 !px-1" data-target="${b.id}" value="${getTarget(ui.training, b.id)}">` : `<div class="text-center font-bold">${getTarget(ui.training, b.id)}</div>`}</td>
+      <td class="p-2 text-center font-extrabold text-green-700">${st.cert}</td>
+      <td class="p-2 text-center text-amber-700 font-semibold">${st.inProg}</td>
+      <td class="p-2 text-center text-violet-700 font-semibold">${st.refresh}</td>
+      <td class="p-2 text-center"><span class="chip ${remainChip(st.remaining, st.pct)}">${st.remaining}</span></td>
+      <td class="p-2 min-w-[150px]">${progressBar(st.pct)}</td>
+      <td class="p-2 whitespace-nowrap text-left">
+        <button data-action="open-tab" data-tab="b:${b.id}" class="btn btn-light btn-sm">פתח</button>
+        ${isSuper() ? `<button data-action="rename-brigade" data-id="${b.id}" class="btn btn-light btn-sm" title="שנה שם">✎</button><button data-action="delete-brigade" data-id="${b.id}" class="btn btn-danger btn-sm" title="מחק">🗑</button>` : ''}
+      </td></tr>`;
+  }).join('');
+  const addRow = isSuper() ? `<div class="flex flex-wrap gap-2 items-center p-3 border-t bg-slate-50 rounded-b-2xl">
+      <input id="nb-name-${c.id}" class="inp !w-auto flex-1 min-w-[160px]" placeholder="שם חטיבה / גזרה / תת-חלוקה חדשה">
+      <button data-action="add-brigade" data-cmd="${c.id}" class="btn btn-primary">+ הוסף</button></div>` : '';
+  return `<section class="card mb-4 overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4 border-b bg-gradient-to-l from-slate-50 to-white">
+      <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full ${c.color}"></span><h2 class="text-lg font-black">${esc(c.name)}</h2></div>
+      <div class="flex flex-wrap gap-1.5 text-xs">
+        <span class="chip bg-slate-100 text-slate-700">תקן ${s.target}</span>
+        <span class="chip bg-green-100 text-green-800">מוסמכים ${s.cert}</span>
+        <span class="chip ${remainChip(s.remaining, s.pct)}">יתרה ${s.remaining}</span>
+        <span class="chip bg-white border ${pctTxt(s.pct)}">${s.pct}%</span>
+      </div>
+    </div>
+    <div class="overflow-x-auto"><table class="w-full text-sm min-w-[760px]">
+      <thead class="bg-slate-50 text-slate-600 text-xs"><tr>
+        <th class="p-2 text-right">חטיבה / גזרה</th><th class="p-2">תקן</th><th class="p-2">מוסמכים</th><th class="p-2">בתהליך</th><th class="p-2">נדרש רענון</th><th class="p-2">יתרה</th><th class="p-2 text-right">אחוז עמידה</th><th class="p-2"></th>
+      </tr></thead>
+      <tbody>${rows || `<tr><td colspan="8" class="p-5 text-center text-slate-400">אין עדיין חטיבות בפיקוד זה</td></tr>`}</tbody>
+      ${bs.length ? `<tfoot><tr class="bg-slate-100 font-extrabold border-t-2 border-slate-300">
+        <td class="p-2.5">סה"כ ${esc(c.name)}</td><td class="p-2 text-center">${s.target}</td><td class="p-2 text-center text-green-700">${s.cert}</td><td class="p-2 text-center text-amber-700">${s.inProg}</td><td class="p-2 text-center text-violet-700">${s.refresh}</td>
+        <td class="p-2 text-center"><span class="chip ${remainChip(s.remaining, s.pct)}">${s.remaining}</span></td><td class="p-2">${progressBar(s.pct)}</td><td></td></tr></tfoot>` : ''}
+    </table></div>${addRow}</section>`;
+}
+async function setTarget(bid, v) {
+  const b = getBrigade(bid); if (!b || !can('targets') || !brigadeVisible(b)) return;
+  try {
+    const val = await mutate('app_set_target', { p_training: ui.training, p_brigade: bid, p_target: Math.max(0, parseInt(v, 10) || 0) });
+    const g = DB.targets.find(x => x.trainingId === ui.training && x.brigadeId === bid);
+    if (g) g.target = val; else DB.targets.push({ trainingId: ui.training, brigadeId: bid, target: val });
+  }
+  catch (e) { fail(e); }
+  softRender();
+}
+async function addBrigade(cmdId) {
+  if (!isSuper()) return;
+  const name = $('#nb-name-' + cmdId).value.trim();
+  if (!name) return toast('יש להזין שם', 'err');
+  try { const r = await mutate('app_save_brigade', { p: { commandId: cmdId, name, target: 0 } }); DB.brigades.push(r); toast('החטיבה נוספה לכל ההכשרות ✓ — הזן תקן'); softRender(); }
+  catch (e) { fail(e); }
+}
+function renameBrigade(id) {
+  const b = getBrigade(id);
+  promptBox('שינוי שם חטיבה', 'שם חדש', v => {
+    v = v.trim(); if (!v) { toast('שם ריק', 'err'); return false; }
+    mutate('app_save_brigade', { p: { id, name: v } }).then(r => { b.name = r.name; softRender(); }).catch(fail);
+  }, { value: b.name });
+}
+function deleteBrigade(id) {
+  const b = getBrigade(id); const n = DB.trainees.filter(t => t.brigadeId === id).length; const users = DB.users.filter(u => u.brigadeId === id);
+  confirmBox(`למחוק את <b>${esc(b.name)}</b>?<br>יימחקו גם <b>${n}</b> רשומות חניכים (בכל ההכשרות)${users.length ? ` ו-<b>${users.length}</b> משתמשי חטיבה` : ''}. לא ניתן לבטל (מומלץ לייצא גיבוי קודם).`, () => {
+    mutate('app_delete_brigade', { p_id: id }).then(async () => { await reloadAndRender(); toast('החטיבה נמחקה'); }).catch(fail);
+  }, 'מחק לצמיתות');
+}
+
+// ---------- לשונית חטיבה (גיליון) ----------
+function sheetStats(b) {
+  const s = calcStats([b]);
+  return `<span class="chip bg-slate-100 text-slate-700">תקן ${s.target}</span>
+    <span class="chip bg-green-100 text-green-800">מוסמכים ${s.cert}</span>
+    <span class="chip bg-amber-100 text-amber-800">בתהליך ${s.inProg}</span>
+    <span class="chip bg-violet-100 text-violet-800">רענון ${s.refresh}</span>
+    <span class="chip ${remainChip(s.remaining, s.pct)}">יתרה ${s.remaining}</span>
+    <span class="chip bg-white border ${pctTxt(s.pct)}">${s.pct}% עמידה</span>`;
+}
+function sheetView(b) {
+  const cmd = getCommand(b.commandId);
+  const del = can('delete');
+  const sets = [...new Set(DB.trainees.map(t => t.settlement).filter(Boolean))].sort((a, c) => a.localeCompare(c, 'he'));
+  const th = (field, label, w = '') => {
+    const arrow = ui.sort.field === field ? (ui.sort.dir === 1 ? ' ▲' : ' ▼') : '';
+    return `<th class="sortable ${w}" data-action="sort" data-field="${field}">${label}${arrow}</th>`;
+  };
+  return `<div class="card p-3 sm:p-4 mb-3"><div class="flex flex-wrap items-center gap-3 justify-between">
+      <div><div class="text-xs text-slate-500 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full ${cmd?.color || ''}"></span>${esc(cmd?.name || '')} · <b class="text-emerald-700">${esc(curT()?.name || '')}</b></div><h2 class="text-xl font-black">${esc(b.name)}</h2></div>
+      <div id="sheet-stats" class="flex flex-wrap gap-1.5">${sheetStats(b)}</div></div></div>
+    <div class="card p-3">
+      <div class="flex flex-wrap gap-2 items-center mb-3">
+        <input id="sh-search" class="inp !w-auto flex-1 min-w-[170px]" placeholder="🔍 חיפוש שם / ת״ז / יישוב / הערה" value="${esc(ui.search)}">
+        <select id="sh-fstatus" class="inp !w-auto"><option value="">כל הסטטוסים</option>${STATUSES.map(s => `<option ${ui.fStatus === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+        <select id="sh-frole" class="inp !w-auto"><option value="">כל התפקידים</option>${ROLES.map(s => `<option ${ui.fRole === s ? 'selected' : ''} value="${esc(s)}">${esc(s)}</option>`).join('')}</select>
+        ${can('add') ? `<button data-action="add-row" data-bid="${b.id}" class="btn btn-primary">+ הוסף שורה</button>` : ''}
+        ${del ? `<button data-action="delete-selected" class="btn btn-danger">🗑 מחק נבחרים</button>` : ''}
+        <span id="sh-count" class="text-xs text-slate-500 mr-auto"></span>
+      </div>
+      <datalist id="dl-set">${sets.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+      <div class="sheet overflow-auto max-h-[64vh] rounded-lg border border-slate-300">
+        <table class="w-full text-sm min-w-[980px]">
+          <thead><tr>
+            ${del ? `<th class="rownum"><input type="checkbox" id="chk-all" style="width:auto"></th>` : ''}
+            <th class="rownum">#</th>
+            ${th('name', 'שם מלא', 'min-w-[150px]')}${th('tz', 'ת"ז / מ"א', 'min-w-[115px]')}${th('settlement', 'יישוב', 'min-w-[120px]')}${th('role', 'תפקיד', 'min-w-[105px]')}${th('status', 'סטטוס הכשרה', 'min-w-[125px]')}${th('certDate', 'תאריך הסמכה', 'min-w-[135px]')}${th('notes', 'הערות', 'min-w-[170px]')}
+            ${del ? '<th class="rownum"></th>' : ''}
+          </tr></thead>
+          <tbody id="sheet-body" data-bid="${b.id}"></tbody>
+        </table>
+      </div>
+      <div class="text-[11px] text-slate-400 mt-2">טיפ: עריכה ישירה בתאים · Enter עובר לשורה הבאה · לחיצה על כותרת עמודה ממיינת · כל שינוי נשמר אוטומטית</div>
+    </div>`;
+}
+function filteredTrainees(bid) {
+  let list = traineesOf(bid);
+  const q = ui.search.trim().toLowerCase();
+  if (q) list = list.filter(t => [t.name, t.tz, t.settlement, t.notes, t.role].some(v => String(v || '').toLowerCase().includes(q)));
+  if (ui.fStatus) list = list.filter(t => t.status === ui.fStatus);
+  if (ui.fRole) list = list.filter(t => t.role === ui.fRole);
+  const { field, dir } = ui.sort;
+  if (field) list = [...list].sort((a, b) => String(a[field] || '').localeCompare(String(b[field] || ''), 'he', { numeric: true }) * dir);
+  return list;
+}
+const statusCls = s => `${STATUS_STYLE[s] || ''} font-bold`;
+function optionList(opts, cur) {
+  const all = cur && !opts.includes(cur) ? [...opts, cur] : opts;
+  return (cur ? '' : '<option value="">—</option>') + all.map(o => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('');
+}
+function rowHtml(t, i, editable, del) {
+  const inp = (f, extra = '') => editable
+    ? `<td><input data-id="${t.id}" data-field="${f}" value="${esc(t[f])}" ${extra}></td>`
+    : `<td class="ro">${esc(t[f])}</td>`;
+  return `<tr data-row="${t.id}">
+    ${del ? `<td class="rownum"><input type="checkbox" class="row-check" value="${t.id}" style="width:auto"></td>` : ''}
+    <td class="rownum">${i + 1}</td>
+    ${inp('name', 'placeholder="שם מלא"')}
+    ${inp('tz', 'class="ltr" inputmode="numeric" placeholder="מספר"')}
+    ${inp('settlement', 'list="dl-set"')}
+    ${editable ? `<td><select data-id="${t.id}" data-field="role">${optionList(ROLES, t.role)}</select></td>` : `<td class="ro">${esc(t.role)}</td>`}
+    ${editable ? `<td><select data-id="${t.id}" data-field="status" class="${statusCls(t.status)}">${optionList(STATUSES, t.status)}</select></td>` : `<td class="ro"><span class="chip ${STATUS_STYLE[t.status] || ''}">${esc(t.status)}</span></td>`}
+    ${editable ? `<td><input type="date" data-id="${t.id}" data-field="certDate" value="${esc(t.certDate)}"></td>` : `<td class="ro">${fmtDate(t.certDate)}</td>`}
+    ${inp('notes')}
+    ${del ? `<td class="rownum"><button data-action="delete-row" data-id="${t.id}" class="text-red-500 hover:text-red-700 font-bold px-2" title="מחק שורה">✕</button></td>` : ''}
+  </tr>`;
+}
+function refreshTable() {
+  const tb = $('#sheet-body'); if (!tb) return;
+  const bid = tb.dataset.bid; const list = filteredTrainees(bid);
+  const editable = can('edit'), del = can('delete');
+  tb.innerHTML = list.length ? list.map((t, i) => rowHtml(t, i, editable, del)).join('')
+    : `<tr><td colspan="11" class="p-8 text-center text-slate-400">אין רשומות להצגה</td></tr>`;
+  const c = $('#sh-count'); if (c) c.textContent = `${list.length} מתוך ${traineesOf(bid).length} רשומות`;
+  const all = $('#chk-all'); if (all) all.checked = false;
+}
+function refreshStats(bid) { const st = $('#sheet-stats'); const b = getBrigade(bid); if (st && b) st.innerHTML = sheetStats(b); }
+async function updateTrainee(id, field, value, el) {
+  const t = DB.trainees.find(x => x.id === id); if (!t) return;
+  if (!can('edit')) { toast('אין הרשאת עריכה', 'err'); return; }
+  value = String(value ?? '').trim();
+  const old = t[field] ?? '';
+  if (value === old) return;
+  if (field === 'tz' && value) {
+    const dup = DB.trainees.find(x => x.id !== id && x.trainingId === t.trainingId && tzKey(x.tz) === tzKey(value));
+    if (dup) { toast(`ת"ז ${value} כבר קיימת (${dup.name} · ${getBrigade(dup.brigadeId)?.name || ''})`, 'err'); el.value = old; return; }
+  }
+  if (field === 'name' && !value && old) { toast('שם מלא הוא שדה חובה', 'err'); el.value = old; return; }
+  t[field] = value;
+  if (field === 'status' && el) el.className = statusCls(value);
+  refreshStats(t.brigadeId);
+  try {
+    const r = await mutate('app_save_trainee', { p: { id, [field]: value } });
+    Object.assign(t, r);
+    const d = document.querySelector(`[data-id="${id}"][data-field="certDate"]`); if (d && d.value !== t.certDate) d.value = t.certDate;
+  } catch (e) {
+    t[field] = old; if (el) { el.value = old; if (field === 'status') el.className = statusCls(old); } fail(e);
+  }
+  refreshStats(t.brigadeId);
+}
+async function addRow(bid) {
+  if (!can('add')) return;
+  let t;
+  try { t = await mutate('app_save_trainee', { p: { trainingId: ui.training, brigadeId: bid, role: 'רבש"ץ', name: '' } }); } catch (e) { return fail(e); }
+  DB.trainees.push(t);
+  ui.search = ''; ui.fStatus = ''; ui.fRole = ''; ui.sort = { field: 'name', dir: 1 };
+  ['#sh-search', '#sh-fstatus', '#sh-frole'].forEach(s => { const e = $(s); if (e) e.value = ''; });
+  refreshTable(); refreshStats(bid);
+  const el = document.querySelector(`[data-id="${t.id}"][data-field="name"]`); el?.focus(); el?.scrollIntoView({ block: 'center' });
+}
+function deleteRow(id) {
+  if (!can('delete')) return;
+  const t = DB.trainees.find(x => x.id === id);
+  confirmBox(`למחוק את הרשומה של <b>${esc(t?.name || 'ללא שם')}</b>?`, () => {
+    mutate('app_delete_trainees', { p_ids: [id] }).then(() => {
+      DB.trainees = DB.trainees.filter(x => x.id !== id); refreshTable(); refreshStats(t.brigadeId); toast('הרשומה נמחקה');
+    }).catch(fail);
+  }, 'מחק');
+}
+function deleteSelected() {
+  if (!can('delete')) return;
+  const ids = $$('.row-check:checked').map(c => c.value);
+  if (!ids.length) return toast('לא נבחרו שורות', 'err');
+  const bid = $('#sheet-body').dataset.bid;
+  confirmBox(`למחוק <b>${ids.length}</b> רשומות נבחרות?`, () => {
+    mutate('app_delete_trainees', { p_ids: ids }).then(n => {
+      DB.trainees = DB.trainees.filter(x => !ids.includes(x.id)); refreshTable(); refreshStats(bid); toast(`${n} רשומות נמחקו`);
+    }).catch(fail);
+  }, 'מחק');
+}
+
+// ---------- פורטל הזנה חטיבתי ----------
+function portalView() {
+  const b = getBrigade(me.brigadeId);
+  if (!b) return `<main class="max-w-xl mx-auto p-6"><div class="card p-6 text-center">החטיבה המשויכת למשתמש זה לא נמצאה. פנה למנהל המערכת.</div></main>`;
+  if (!curT()) return `<main class="max-w-xl mx-auto p-6"><div class="card p-6 text-center">עדיין לא הוגדרו הכשרות במערכת. פנה למנהל המערכת.</div></main>`;
+  const s = calcStats([b]);
+  const pills = DB.trainings.map(t => `<button data-action="pick-training" data-id="${t.id}" class="btn btn-sm ${t.id === ui.training ? 'btn-primary' : 'btn-light'}">${esc(t.name)}</button>`).join('');
+  return `<main class="max-w-6xl mx-auto p-3 sm:p-5 pb-10">
+    <div class="card p-3 mb-3"><div class="text-xs font-semibold text-slate-500 mb-2">בחר הכשרה:</div><div class="flex flex-wrap gap-2">${pills}</div></div>
+    <div class="card p-4 sm:p-5 mb-3 bg-gradient-to-l from-emerald-50 to-white">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div><div class="text-xs font-semibold text-emerald-700">פורטל הזנת נתונים חטיבתי</div><h1 class="text-2xl font-black">${esc(b.name)}</h1>
+        <div class="text-sm font-bold text-emerald-700">${esc(curT().name)}</div>
+        <div class="text-sm text-slate-500">הנתונים שתזין מתמזגים אוטומטית למסד הנתונים הראשי</div></div>
+        <div class="min-w-[220px] flex-1 max-w-sm"><div class="flex justify-between text-sm mb-1"><span>מוסמכים <b>${s.cert}</b> מתוך תקן <b>${s.target}</b></span><span class="font-bold ${pctTxt(s.pct)}">${s.pct}%</span></div>
+        <div class="h-3 bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${pctBar(s.pct)}" style="width:${Math.min(s.pct, 100)}%"></div></div>
+        <div class="text-xs text-slate-500 mt-1">נותרו להסמכה: <b>${s.remaining}</b></div></div>
+      </div>
+    </div>
+    <div class="card p-4 mb-3">
+      <h3 class="font-black text-lg mb-3">➕ הוספת חניך / עדכון לפי ת"ז</h3>
+      <form id="quick-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div><label class="lbl">שם מלא *</label><input name="name" class="inp" required></div>
+        <div><label class="lbl">ת"ז / מ"א *</label><input name="tz" class="inp ltr" inputmode="numeric" required></div>
+        <div><label class="lbl">יישוב</label><input name="settlement" class="inp" list="dl-set"></div>
+        <div><label class="lbl">תפקיד</label><select name="role" class="inp">${ROLES.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select></div>
+        <div><label class="lbl">סטטוס הכשרה</label><select name="status" class="inp">${STATUSES.map(r => `<option value="${esc(r)}" ${r === 'בתהליך' ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></div>
+        <div><label class="lbl">תאריך הסמכה</label><input name="certDate" type="date" class="inp"></div>
+        <div class="sm:col-span-2 lg:col-span-1"><label class="lbl">הערות</label><input name="notes" class="inp"></div>
+        <div class="flex items-end"><button class="btn btn-primary w-full justify-center !py-2.5">שמור</button></div>
+      </form>
+      <p class="text-xs text-slate-500 mt-2">אם ת"ז כבר קיימת בחטיבה — הרשומה הקיימת תתעדכן (ללא כפילויות).</p>
+    </div>
+    <div class="card p-4 mb-3">
+      <h3 class="font-black text-lg mb-1">📤 העלאת קובץ אקסל / CSV</h3>
+      <p class="text-xs text-slate-500 mb-3">מעלים קובץ עם החניכים של החטיבה — המערכת מזהה את העמודות, מעדכנת לפי ת"ז ומוסיפה חדשים. השינויים מופיעים אצל המנהלים מיד.</p>
+      <input type="file" id="imp-file" accept=".csv,.tsv,.txt,.xlsx,.xls" class="inp">
+      <details class="mt-2"><summary class="text-xs font-semibold cursor-pointer text-slate-600">או: העתק-הדבק טבלה מגוגל שיטס / אקסל</summary>
+        <textarea id="imp-paste" rows="4" class="inp mt-2 text-xs" placeholder="כולל שורת כותרות"></textarea>
+        <button data-action="imp-paste" class="btn btn-dark btn-sm mt-2">עבד טקסט</button></details>
+      <div id="imp-stage" class="mt-3">${ui.imp.parsed ? importStageView() : ''}</div>
+    </div>
+    ${sheetView(b)}
+  </main>`;
+}
+async function quickAdd(form) {
+  const fd = Object.fromEntries(new FormData(form));
+  const name = (fd.name || '').trim(), tz = (fd.tz || '').trim();
+  if (!name || !tz) return toast('שם ות"ז הם שדות חובה', 'err');
+  if (!curT()) return toast('אין הכשרה פעילה — פנה למנהל', 'err');
+  const p = { upsertByTz: true, trainingId: ui.training, brigadeId: me.brigadeId, name, tz };
+  for (const k of ['settlement', 'role', 'status', 'certDate', 'notes']) if (String(fd[k] || '').trim()) p[k] = String(fd[k]).trim();
+  const btn = form.querySelector('button'); btn.disabled = true;
+  try {
+    const r = await mutate('app_save_trainee', { p });
+    const ex = DB.trainees.find(x => x.id === r.id);
+    if (ex) { Object.assign(ex, r); toast('רשומה קיימת עודכנה ✓'); } else { DB.trainees.push(r); toast('החניך נוסף ✓'); }
+    form.reset(); render(); setTimeout(() => $('#quick-form input[name=name]')?.focus(), 30);
+  } catch (e) { fail(e); btn.disabled = false; }
+}
+
+// ===================== ייבוא וסנכרון =====================
+function parseDelimited(text) {
+  text = String(text || '').replace(/^﻿/, '');
+  const firstLine = text.split(/\r?\n/)[0] || '';
+  const delim = firstLine.includes('\t') ? '\t' : (firstLine.split(';').length > firstLine.split(',').length ? ';' : ',');
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"' && cell === '') q = true;
+    else if (c === delim) { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => String(c).trim() !== ''));
+}
+function fieldMatch(header, key, allowContains) {
+  const h = normH(header); if (!h) return false;
+  const syn = SYNONYMS[key].map(normH);
+  if (syn.includes(h)) return true;
+  return allowContains && syn.some(s => s.length >= 3 && h.includes(s));
+}
+function findHeaderRow(rows) {
+  for (let i = 0; i < Math.min(rows.length, 12); i++) {
+    const r = rows[i] || [];
+    if (r.some(c => fieldMatch(c, 'name', true)) || r.some(c => fieldMatch(c, 'tz', true))) return i;
+  }
+  return -1;
+}
+function guessMapping(headers) {
+  const map = {}, used = new Set();
+  for (const f of IMPORT_FIELDS) { const h = headers.find(h => !used.has(h) && fieldMatch(h, f.key, false)); if (h) { map[f.key] = h; used.add(h); } }
+  for (const k of ['tz', 'certDate', 'status', 'brigade', 'command', 'settlement', 'role', 'notes', 'name']) {
+    if (map[k]) continue; const h = headers.find(h => !used.has(h) && fieldMatch(h, k, true)); if (h) { map[k] = h; used.add(h); }
+  }
+  return map;
+}
+function normStatus(v) {
+  const s = String(v ?? '').trim(); if (!s) return '';
+  const n = s.toLowerCase();
+  if (n.includes('רענון')) return 'נדרש רענון';
+  if (n.includes('תהליך') || n.includes('בהכשרה') || n.includes('בקורס')) return 'בתהליך';
+  if (n.includes('לא') || n === 'no' || n === 'x' || n === 'false') return 'לא מוסמך';
+  if (n.includes('מוסמך') || ['כן', 'v', '✓', '✔', 'yes', 'true', 'הוסמך'].includes(n)) return 'מוסמך';
+  return STATUSES.includes(s) ? s : '';
+}
+function normRole(v) {
+  const s = String(v ?? '').trim(); if (!s) return '';
+  if (s.includes('סגן')) return 'סגן';
+  if (s.includes('חמ')) return 'חמ"ליסט';
+  if (s.includes('רבש')) return 'רבש"ץ';
+  return s;
+}
+function normDate(v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 86400000)); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; }
+  if (v instanceof Date && !isNaN(v)) return `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}`;
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+  m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/); if (m) { let y = m[3]; if (y.length === 2) y = '20' + y; return `${y}-${pad(m[2])}-${pad(m[1])}`; }
+  if (/^\d{5}$/.test(s)) return normDate(+s);
+  return '';
+}
+function findCommand(v) {
+  const n = normH(v); if (!n) return null;
+  return DB.commands.find(c => normH(c.name) === n || (c.aliases || []).some(a => n.includes(normH(a))));
+}
+function findBrigadeByName(name) {
+  const n = normH(name); if (!n) return null;
+  const strip = s => s.replace(/^(חטיבת|חטיבה|גזרת|גזרה)/, '');
+  return DB.brigades.find(b => normH(b.name) === n) || DB.brigades.find(b => strip(normH(b.name)) === strip(n));
+}
+function toCsvUrl(u) {
+  u = u.trim();
+  if (/output=csv|format=csv|tqx=out:csv/.test(u)) return u;
+  const gid = (u.match(/[#&?]gid=(\d+)/) || [])[1];
+  const m = u.match(/\/spreadsheets\/d\/(e\/)?([a-zA-Z0-9-_]+)/);
+  if (!m) return u;
+  if (m[1]) return `https://docs.google.com/spreadsheets/d/e/${m[2]}/pub?output=csv${gid ? '&gid=' + gid : ''}`;
+  return `https://docs.google.com/spreadsheets/d/${m[2]}/export?format=csv${gid ? '&gid=' + gid : ''}`;
+}
+async function fetchSheetRows(url) {
+  const res = await fetch(toCsvUrl(url), { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const text = await res.text();
+  if (/^\s*<(!doctype|html)/i.test(text)) throw new Error('הקישור החזיר דף אינטרנט ולא CSV — ודא שהגיליון מפורסם לאינטרנט כ-CSV');
+  return parseDelimited(text);
+}
+function setParsed(sheets, source, url = '') {
+  const withH = sheets.filter(s => findHeaderRow(s.rows) >= 0);
+  const base = withH[0] || sheets[0];
+  const h = Math.max(findHeaderRow(base.rows), 0);
+  const headers = (base.rows[h] || []).map(x => String(x).trim()).filter(Boolean);
+  const mapping = guessMapping(headers);
+  const multi = withH.length > 1;
+  const vis = visibleBrigades();
+  const curB = ui.tab.startsWith('b:') ? ui.tab.slice(2) : (vis[0]?.id || '');
+  ui.imp = { parsed: { sheets, source, url }, sheetMode: multi ? 'all' : String(sheets.indexOf(base)), mapping,
+    assign: mapping.brigade ? 'column' : multi ? 'sheet' : 'fixed', fixedBrigade: curB, autoCreate: false, autoCommand: DB.commands[0]?.id };
+  if (me.role === 'brigade') { ui.imp.assign = 'fixed'; ui.imp.fixedBrigade = me.brigadeId; }
+  renderImportStage();
+  toast(`נקראו ${sheets.reduce((a, s) => a + s.rows.length, 0)} שורות — בדוק את מיפוי העמודות`);
+  $('#imp-stage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function selectedSheets(imp) {
+  const sh = imp.parsed.sheets;
+  if (imp.sheetMode === 'all') return sh.filter(s => findHeaderRow(s.rows) >= 0);
+  return [sh[+imp.sheetMode] || sh[0]];
+}
+function sheetHeaders(s) { const h = Math.max(findHeaderRow(s.rows), 0); return { h, headers: (s.rows[h] || []).map(x => String(x).trim()) }; }
+function buildRecords(imp) {
+  const recs = []; const newNames = new Map(); let unresolved = 0;
+  for (const s of selectedSheets(imp)) {
+    const { h, headers } = sheetHeaders(s);
+    const idx = {}; for (const f of IMPORT_FIELDS) idx[f.key] = imp.mapping[f.key] ? headers.indexOf(imp.mapping[f.key]) : -1;
+    const get = (r, k) => idx[k] >= 0 ? r[idx[k]] : '';
+    for (const r of s.rows.slice(h + 1)) {
+      const rec = {
+        name: String(get(r, 'name') ?? '').trim(), tz: String(get(r, 'tz') ?? '').trim(), settlement: String(get(r, 'settlement') ?? '').trim(),
+        role: normRole(get(r, 'role')), status: normStatus(get(r, 'status')), certDate: normDate(get(r, 'certDate')), notes: String(get(r, 'notes') ?? '').trim()
+      };
+      if (!rec.name && !rec.tz) continue;
+      const bname = imp.assign === 'column' ? get(r, 'brigade') : imp.assign === 'sheet' ? s.name : '';
+      if (imp.assign === 'fixed') rec.brigadeId = imp.fixedBrigade;
+      else {
+        const b = findBrigadeByName(bname);
+        if (b) rec.brigadeId = b.id;
+        else if (String(bname || '').trim() && imp.autoCreate && isSuper()) {
+          const nm = String(bname).trim();
+          const cmd = findCommand(get(r, 'command')) || getCommand(imp.autoCommand) || DB.commands[0];
+          rec.pendingBrigade = nm; if (!newNames.has(nm)) newNames.set(nm, cmd.id);
+        } else { rec.unknownBrigade = String(bname || '').trim() || '(ריק)'; unresolved++; }
+      }
+      recs.push(rec);
+    }
+  }
+  return { recs, newNames, unresolved };
+}
+async function mergeRecords(recs) {
+  const rows = recs.filter(r => r.brigadeId).map(r => ({ brigadeId: r.brigadeId, name: r.name, tz: r.tz, settlement: r.settlement, role: r.role, status: r.status, certDate: r.certDate, notes: r.notes }));
+  const res = { added: 0, updated: 0, same: 0, moved: 0, skipped: recs.length - rows.length };
+  for (let i = 0; i < rows.length; i += 400) {
+    const r = await mutate('app_merge_trainees2', { p_training: ui.training, p_rows: rows.slice(i, i + 400) });
+    for (const k in res) res[k] += r[k] || 0;
+  }
+  return res;
+}
+function reportModal(res, extra = '') {
+  openModal('תוצאות מיזוג', `<div class="grid grid-cols-2 gap-2 text-center">
+    <div class="rounded-xl bg-green-50 p-3"><div class="text-2xl font-black text-green-700">${res.added}</div><div class="text-xs">נוספו</div></div>
+    <div class="rounded-xl bg-sky-50 p-3"><div class="text-2xl font-black text-sky-700">${res.updated}</div><div class="text-xs">עודכנו</div></div>
+    <div class="rounded-xl bg-slate-50 p-3"><div class="text-2xl font-black">${res.same}</div><div class="text-xs">ללא שינוי</div></div>
+    <div class="rounded-xl bg-amber-50 p-3"><div class="text-2xl font-black text-amber-700">${res.skipped}</div><div class="text-xs">דולגו (חטיבה לא קיימת / ללא הרשאה)</div></div></div>
+    ${res.moved ? `<p class="text-sm mt-3">🔀 ${res.moved} רשומות הועברו לחטיבה אחרת לפי הקובץ.</p>` : ''}${extra}`);
+}
+async function runImport() {
+  const imp = ui.imp;
+  if (!imp.mapping.name && !imp.mapping.tz) return toast('יש למפות לפחות עמודת שם או ת"ז', 'err');
+  if (imp.assign === 'fixed' && !getBrigade(imp.fixedBrigade)) return toast('בחר חטיבת יעד', 'err');
+  const btn = $('[data-action=run-import]'); if (btn) { btn.disabled = true; btn.textContent = 'ממזג...'; }
+  try {
+    let { recs, newNames } = buildRecords(imp);
+    if (newNames.size) {
+      for (const [name, cmd] of newNames) await mutate('app_save_brigade', { p: { commandId: cmd, name, target: 0 } });
+      await loadState(); ({ recs } = buildRecords(imp));
+    }
+    const res = await mergeRecords(recs);
+    if (imp.parsed.source === 'url') {
+      try { await call('app_set_meta', { p_key: 'sync:' + ui.training, p_value: { url: imp.parsed.url, mapping: imp.mapping, assign: imp.assign, fixedBrigade: imp.fixedBrigade, autoCreate: imp.autoCreate, autoCommand: imp.autoCommand, at: new Date().toISOString(), by: me.username } }); } catch (e) { }
+    }
+    ui.imp = { parsed: null };
+    await loadState(); render();
+    reportModal(res, newNames.size ? `<p class="text-sm mt-2">🆕 נוצרו חטיבות חדשות: ${[...newNames.keys()].map(esc).join(', ')} (הגדר להן תקן בדשבורד)</p>` : '');
+  } catch (e) { fail(e); if (btn) { btn.disabled = false; btn.textContent = '✓ בצע מיזוג חכם'; } }
+}
+async function quickResync() {
+  const s = DB.meta['sync:' + ui.training]; if (!s) return;
+  try {
+    toast('מסנכרן...');
+    const rows = await fetchSheetRows(s.url);
+    const imp = { parsed: { sheets: [{ name: 'Sheet', rows }], source: 'url', url: s.url }, mapping: s.mapping, assign: s.assign === 'sheet' ? 'fixed' : s.assign, fixedBrigade: s.fixedBrigade, autoCreate: false, autoCommand: s.autoCommand, sheetMode: '0' };
+    const { recs } = buildRecords(imp);
+    const res = await mergeRecords(recs);
+    try { await call('app_set_meta', { p_key: 'sync:' + ui.training, p_value: { ...s, at: new Date().toISOString(), by: me.username } }); } catch (e) { }
+    await reloadAndRender(); reportModal(res);
+  } catch (e) { fail(e); }
+}
+async function loadFromUrl() {
+  const url = $('#imp-url').value.trim(); if (!url) return toast('הדבק קישור', 'err');
+  try { toast('טוען...'); const rows = await fetchSheetRows(url); if (!rows.length) throw new Error('הגיליון ריק'); setParsed([{ name: 'Google Sheet', rows }], 'url', url); }
+  catch (e) {
+    openModal('לא ניתן לטעון את הקישור', `<p class="mb-2 text-red-700 font-semibold">${esc(e.message)}</p>
+      <p class="text-sm leading-7">בגוגל שיטס: <b>קובץ ← שיתוף ← פרסום באינטרנט</b> ← בחר את הגיליון ← פורמט <b>CSV</b> ← פרסם, והדבק כאן את הקישור שמתקבל.<br>לחלופין: הורד את הגיליון כ-XLSX/CSV והעלה אותו כקובץ, או העתק-הדבק את הטבלה.</p>`);
+  }
+}
+async function handleImportFile(file) {
+  if (!file) return;
+  try {
+    const name = file.name.toLowerCase();
+    if (/\.(csv|tsv|txt)$/.test(name)) {
+      const buf = await file.arrayBuffer();
+      let text = new TextDecoder('utf-8').decode(buf);
+      if (text.includes(String.fromCharCode(0xFFFD))) { try { text = new TextDecoder('windows-1255').decode(buf); } catch (e) { } }
+      setParsed([{ name: file.name.replace(/\.\w+$/, ''), rows: parseDelimited(text) }], 'file');
+    } else {
+      if (typeof XLSX === 'undefined') return toast('ספריית האקסל לא נטענה — בדוק חיבור לאינטרנט', 'err');
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const sheets = wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }).filter(r => r.some(c => String(c).trim() !== '')) }));
+      setParsed(sheets, 'file');
+    }
+  } catch (e) { toast('שגיאה בקריאת הקובץ: ' + e.message, 'err'); }
+}
+function importView() {
+  const s = DB.meta['sync:' + ui.training];
+  return `<div class="text-xs font-semibold text-emerald-700">ייבוא אל: ${esc(curT().name)}</div><h1 class="text-2xl font-black mb-1">ייבוא וסנכרון נתונים</h1>
+    <p class="text-sm text-slate-500 mb-4">מיזוג חכם: עדכון רשומות קיימות לפי ת"ז (ללא כפילויות), הוספת חדשות ושיוך אוטומטי לחטיבה.</p>
+    ${s ? `<div class="card p-3 mb-3 flex flex-wrap items-center gap-3 bg-emerald-50 border-emerald-200"><div class="flex-1 min-w-[200px] text-sm"><b>סנכרון אחרון מ-Google Sheets:</b> ${fmtDateTime(s.at)}<div class="text-xs text-slate-500 truncate ltr">${esc(s.url)}</div></div><button data-action="resync" class="btn btn-primary">🔄 סנכרן שוב עכשיו</button></div>` : ''}
+    <div class="grid lg:grid-cols-3 gap-3">
+      <div class="card p-4"><h3 class="font-bold mb-2">🔗 קישור Google Sheets</h3>
+        <input id="imp-url" class="inp ltr mb-2" placeholder="https://docs.google.com/spreadsheets/..." value="${esc(s?.url || '')}">
+        <button data-action="imp-url" class="btn btn-dark w-full justify-center">טען מהקישור</button>
+        <details class="text-xs text-slate-500 mt-2 leading-6"><summary class="cursor-pointer font-semibold">איך מקבלים קישור CSV?</summary>בגיליון: קובץ ← שיתוף ← פרסום באינטרנט ← בחר גיליון ← CSV ← פרסם. מתאים גם לגיליון התשובות של Google Forms.</details></div>
+      <div class="card p-4"><h3 class="font-bold mb-2">📁 העלאת קובץ CSV / XLSX</h3>
+        <input type="file" id="imp-file" accept=".csv,.tsv,.txt,.xlsx,.xls" class="inp mb-2">
+        <p class="text-xs text-slate-500 leading-6">קובץ אקסל עם כמה גיליונות? כל גיליון יכול להיות חטיבה (שם הגיליון = שם החטיבה). אפשר לייבא חזרה גם קובץ שיוצא מהמערכת.</p></div>
+      <div class="card p-4"><h3 class="font-bold mb-2">📋 העתק-הדבק טבלה</h3>
+        <textarea id="imp-paste" rows="4" class="inp mb-2 text-xs" placeholder="סמן טבלה בגוגל שיטס / אקסל (כולל שורת כותרות), העתק והדבק כאן"></textarea>
+        <button data-action="imp-paste" class="btn btn-dark w-full justify-center">עבד טקסט</button></div>
+    </div>
+    <div id="imp-stage" class="mt-4">${ui.imp.parsed ? importStageView() : ''}</div>`;
+}
+function renderImportStage() { const st = $('#imp-stage'); if (st) st.innerHTML = ui.imp.parsed ? importStageView() : ''; }
+function importStageView() {
+  const imp = ui.imp; const sheets = imp.parsed.sheets;
+  const withH = sheets.map((s, i) => ({ s, i })).filter(x => findHeaderRow(x.s.rows) >= 0);
+  const sel = selectedSheets(imp);
+  const headers = [...new Set(sel.flatMap(s => sheetHeaders(s).headers).filter(Boolean))];
+  const vis = visibleBrigades();
+  const isBrig = me.role === 'brigade';
+  const { recs, newNames, unresolved } = buildRecords(imp);
+  const preview = recs.slice(0, 8).map(r => {
+    const b = getBrigade(r.brigadeId);
+    const bl = b ? esc(b.name) : r.pendingBrigade ? `<span class="text-sky-700">🆕 ${esc(r.pendingBrigade)}</span>` : `<span class="text-red-600">❌ ${esc(r.unknownBrigade || '')}</span>`;
+    const ex = r.tz && DB.trainees.find(t => tzKey(t.tz) === tzKey(r.tz));
+    return `<tr class="border-t"><td class="p-1.5">${esc(r.name)}</td><td class="p-1.5 ltr">${esc(r.tz)}</td><td class="p-1.5">${esc(r.role)}</td><td class="p-1.5">${esc(r.status)}</td><td class="p-1.5">${fmtDate(r.certDate)}</td><td class="p-1.5">${bl}</td><td class="p-1.5">${ex ? '<span class="chip bg-sky-100 text-sky-800">עדכון</span>' : '<span class="chip bg-green-100 text-green-800">חדש</span>'}</td></tr>`;
+  }).join('');
+  return `<div class="card p-4 border-2 border-emerald-300">
+    <h3 class="font-black text-lg mb-3">${isBrig ? 'בדוק שהעמודות זוהו נכון' : 'שלב 2: מיפוי עמודות ושיוך לחטיבות'}</h3>
+    ${sheets.length > 1 ? `<div class="mb-3"><label class="lbl">גיליונות לייבוא</label><select data-imp="sheetMode" class="inp !w-auto">
+      ${withH.length > 1 ? `<option value="all" ${imp.sheetMode === 'all' ? 'selected' : ''}>כל הגיליונות (${withH.length})</option>` : ''}
+      ${sheets.map((s, i) => `<option value="${i}" ${imp.sheetMode === String(i) ? 'selected' : ''}>${esc(s.name)} (${s.rows.length} שורות)</option>`).join('')}</select></div>` : ''}
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 mb-4">
+      ${IMPORT_FIELDS.filter(f => !isBrig || (f.key !== 'brigade' && f.key !== 'command')).map(f => `<div><label class="lbl">${f.label}${f.key === 'name' || f.key === 'tz' ? ' *' : ''}</label><select data-impmap="${f.key}" class="inp !py-1.5 text-sm ${imp.mapping[f.key] ? '!border-emerald-400 bg-emerald-50' : ''}"><option value="">— לא לייבא —</option>${headers.map(h => `<option value="${esc(h)}" ${imp.mapping[f.key] === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></div>`).join('')}
+    </div>
+    ${isBrig ? `<div class="rounded-xl bg-amber-50 p-3 mb-3 text-sm">כל הרשומות ייכנסו ל<b>${esc(getBrigade(me.brigadeId)?.name || '')}</b>. ת"ז שכבר רשומה בחטיבה אחרת תדולג.</div>` : `    <div class="rounded-xl bg-slate-50 p-3 mb-3 space-y-2 text-sm">
+      <div class="font-bold">שיוך לחטיבה:</div>
+      <label class="flex items-center gap-2 ${imp.mapping.brigade ? '' : 'opacity-50'}"><input type="radio" name="imp-assign" data-imp="assign" value="column" ${imp.assign === 'column' ? 'checked' : ''} ${imp.mapping.brigade ? '' : 'disabled'}> לפי עמודת "חטיבה" בקובץ</label>
+      ${sheets.length > 1 ? `<label class="flex items-center gap-2"><input type="radio" name="imp-assign" data-imp="assign" value="sheet" ${imp.assign === 'sheet' ? 'checked' : ''}> לפי שם הגיליון</label>` : ''}
+      <label class="flex flex-wrap items-center gap-2"><input type="radio" name="imp-assign" data-imp="assign" value="fixed" ${imp.assign === 'fixed' ? 'checked' : ''}> הכל לחטיבה:
+        <select data-imp="fixedBrigade" class="inp !w-auto !py-1">${vis.map(b => `<option value="${b.id}" ${imp.fixedBrigade === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
+      ${isSuper() && imp.assign !== 'fixed' ? `<label class="flex flex-wrap items-center gap-2"><input type="checkbox" data-imp="autoCreate" ${imp.autoCreate ? 'checked' : ''}> צור אוטומטית חטיבות שלא קיימות, בפיקוד:
+        <select data-imp="autoCommand" class="inp !w-auto !py-1">${DB.commands.map(c => `<option value="${c.id}" ${imp.autoCommand === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+        <span class="text-xs text-slate-500">(אם יש עמודת פיקוד — היא תקבע)</span></label>` : ''}
+    </div>`}
+    <div class="flex flex-wrap gap-2 text-xs mb-2">
+      <span class="chip bg-slate-100">${recs.length} רשומות זוהו</span>
+      ${newNames.size ? `<span class="chip bg-sky-100 text-sky-800">${newNames.size} חטיבות חדשות ייווצרו</span>` : ''}
+      ${unresolved ? `<span class="chip bg-red-100 text-red-700">${unresolved} ללא חטיבה תואמת — ידולגו</span>` : ''}
+    </div>
+    <div class="overflow-x-auto rounded-lg border mb-3"><table class="w-full text-xs min-w-[600px]"><thead class="bg-slate-100"><tr><th class="p-1.5 text-right">שם</th><th class="p-1.5 text-right">ת"ז</th><th class="p-1.5 text-right">תפקיד</th><th class="p-1.5 text-right">סטטוס</th><th class="p-1.5 text-right">תאריך</th><th class="p-1.5 text-right">חטיבה</th><th class="p-1.5 text-right">פעולה</th></tr></thead>
+      <tbody>${preview || '<tr><td colspan="7" class="p-3 text-center text-slate-400">אין רשומות — בדוק את המיפוי</td></tr>'}</tbody></table></div>
+    ${recs.length > 8 ? `<p class="text-xs text-slate-500 mb-3">מוצגות 8 הראשונות מתוך ${recs.length}</p>` : ''}
+    <div class="flex gap-2"><button data-action="run-import" class="btn btn-primary">✓ בצע מיזוג חכם</button><button data-action="cancel-import" class="btn btn-light">ביטול</button></div>
+  </div>`;
+}
+
+// ===================== ניהול משתמשים =====================
+function scopeText(u) {
+  if (u.role === 'super') return 'כל המערכת';
+  if (u.role === 'brigade') return getBrigade(u.brigadeId)?.name || '⚠ חטיבה לא קיימת';
+  const p = u.perms || {};
+  if (p.scopeType === 'all') return 'כל הפיקודים';
+  if (p.scopeType === 'commands') return (p.scopeIds || []).map(id => getCommand(id)?.name).filter(Boolean).join(', ') || '—';
+  return (p.scopeIds || []).map(id => getBrigade(id)?.name).filter(Boolean).join(', ') || '—';
+}
+function permChips(u) {
+  if (u.role === 'super') return '<span class="chip bg-emerald-100 text-emerald-800">הכל</span>';
+  if (u.role === 'brigade') return '<span class="chip bg-slate-100">הזנה ועדכון</span>';
+  const p = u.perms || {};
+  return [['canEdit', 'עריכה'], ['canDelete', 'מחיקה'], ['canImport', 'ייבוא'], ['canExport', 'ייצוא']].map(([k, l]) =>
+    `<span class="chip ${p[k] ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400 line-through'}">${l}</span>`).join(' ');
+}
+function usersView() {
+  const u = ui.userEdit ? DB.users.find(x => x.id === ui.userEdit) : null;
+  const order = { super: 0, admin: 1, brigade: 2 };
+  const rows = [...DB.users].sort((a, b) => order[a.role] - order[b.role]).map(x => `<tr class="border-t align-top">
+    <td class="p-2"><div class="font-bold ltr text-right">${esc(x.username)}</div><div class="text-xs text-slate-500">${esc(x.displayName || '')}</div></td>
+    <td class="p-2">${x.mustChange ? '<div class="chip bg-amber-100 text-amber-800 mb-1">⏳ טרם קבע סיסמה</div>' : ''}<span class="chip ${x.role === 'super' ? 'bg-slate-800 text-white' : x.role === 'admin' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}">${ROLE_LABEL[x.role]}</span></td>
+    <td class="p-2 text-xs">${esc(scopeText(x))}</td>
+    <td class="p-2"><div class="flex flex-wrap gap-1">${permChips(x)}</div></td>
+    <td class="p-2 whitespace-nowrap">
+      <button data-action="edit-user" data-id="${x.id}" class="btn btn-light btn-sm">✎</button>
+      <button data-action="reset-pw" data-id="${x.id}" class="btn btn-light btn-sm" title="איפוס סיסמה">🔑</button>
+      ${x.role === 'brigade' ? `<button data-action="copy-link" data-id="${x.id}" class="btn btn-light btn-sm" title="קישור כניסה">🔗</button>` : ''}
+      ${x.id !== me.id ? `<button data-action="delete-user" data-id="${x.id}" class="btn btn-danger btn-sm">🗑</button>` : ''}
+    </td></tr>`).join('');
+  return `<h1 class="text-2xl font-black mb-4">ניהול משתמשים והרשאות</h1>
+    <div class="grid lg:grid-cols-5 gap-4">
+      <div class="lg:col-span-3 card overflow-x-auto"><table class="w-full text-sm min-w-[560px]">
+        <thead class="bg-slate-50 text-xs text-slate-600"><tr><th class="p-2 text-right">משתמש</th><th class="p-2 text-right">רמה</th><th class="p-2 text-right">תחום</th><th class="p-2 text-right">הרשאות</th><th class="p-2"></th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+      <div class="lg:col-span-2 card p-4">${userForm(u)}</div>
+    </div>`;
+}
+function userForm(u) {
+  const p = u?.perms || { scopeType: 'all', scopeIds: [], canEdit: true, canDelete: false, canImport: true, canExport: true };
+  const role = u?.role || 'admin';
+  const ids = p.scopeIds || [];
+  const chk = (name, val, checked, label) => `<label class="flex items-center gap-2 text-sm py-0.5"><input type="checkbox" name="${name}" value="${esc(val)}" ${checked ? 'checked' : ''}> ${label}</label>`;
+  return `<form id="user-form" class="space-y-3">
+    <h3 class="font-black text-lg">${u ? 'עריכת משתמש' : 'יצירת משתמש חדש'}</h3>
+    <input type="hidden" name="id" value="${esc(u?.id || '')}">
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl">שם משתמש *</label><input name="username" class="inp ltr" autocapitalize="none" value="${esc(u?.username || '')}" required></div>
+      <div><label class="lbl">שם תצוגה</label><input name="displayName" class="inp" value="${esc(u?.displayName || '')}"></div>
+    </div>
+    <div><label class="lbl">${u ? 'סיסמה זמנית חדשה (השאר ריק כדי לא לשנות)' : 'סיסמה זמנית *'}</label><input name="password" class="inp ltr" autocomplete="new-password">
+      <p class="text-[11px] text-slate-500 mt-1">בכניסה הראשונה המשתמש יחויב לקבוע סיסמה אישית משלו.</p></div>
+    <div><label class="lbl">רמת הרשאה</label><select name="role" id="uf-role" class="inp" ${u && u.id === me.id ? 'disabled' : ''}>
+      ${u?.role === 'super' ? '<option value="super" selected>מנהל על</option>' : ''}
+      <option value="admin" ${role === 'admin' ? 'selected' : ''}>מנהל (רמה 2)</option>
+      <option value="brigade" ${role === 'brigade' ? 'selected' : ''}>משתמש חטיבה — פורטל הזנה (רמה 3)</option></select></div>
+    <div id="uf-admin" class="${role === 'admin' ? '' : 'hidden'} space-y-2 rounded-xl bg-slate-50 p-3">
+      <div><label class="lbl">תחום גישה</label><select name="scopeType" id="uf-scope" class="inp">
+        <option value="all" ${p.scopeType === 'all' ? 'selected' : ''}>כל הפיקודים והחטיבות</option>
+        <option value="commands" ${p.scopeType === 'commands' ? 'selected' : ''}>פיקודים מסוימים</option>
+        <option value="brigades" ${p.scopeType === 'brigades' ? 'selected' : ''}>חטיבות מסוימות</option></select></div>
+      <div id="uf-commands" class="${p.scopeType === 'commands' ? '' : 'hidden'}">${DB.commands.map(c => chk('scopeCmd', c.id, p.scopeType === 'commands' && ids.includes(c.id), esc(c.name))).join('')}</div>
+      <div id="uf-brigades" class="${p.scopeType === 'brigades' ? '' : 'hidden'} max-h-44 overflow-auto">${DB.commands.map(c => `<div class="text-xs font-bold text-slate-500 mt-1">${esc(c.name)}</div>` + DB.brigades.filter(b => b.commandId === c.id).map(b => chk('scopeBrg', b.id, p.scopeType === 'brigades' && ids.includes(b.id), esc(b.name))).join('')).join('')}</div>
+      <div class="lbl !mb-0 pt-1">הרשאות</div>
+      <div class="grid grid-cols-2">${chk('canEdit', '1', p.canEdit, 'עריכה (כולל תקנים)')}${chk('canDelete', '1', p.canDelete, 'מחיקת נתונים')}${chk('canImport', '1', p.canImport, 'ייבוא / סנכרון')}${chk('canExport', '1', p.canExport, 'ייצוא דוחות')}</div>
+    </div>
+    <div id="uf-brigade" class="${role === 'brigade' ? '' : 'hidden'} rounded-xl bg-amber-50 p-3">
+      <label class="lbl">חטיבה משויכת</label><select name="brigadeId" class="inp">${DB.commands.map(c => `<optgroup label="${esc(c.name)}">${DB.brigades.filter(b => b.commandId === c.id).map(b => `<option value="${b.id}" ${u?.brigadeId === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</optgroup>`).join('')}</select>
+      <p class="text-xs text-slate-600 mt-2">המשתמש יראה רק טופס הזנה וטבלה של החטיבה שלו.</p></div>
+    <div class="flex gap-2 pt-1"><button class="btn btn-primary">${u ? 'שמור שינויים' : '+ צור משתמש'}</button>${u ? '<button type="button" data-action="cancel-user" class="btn btn-light">ביטול</button>' : ''}</div>
+  </form>`;
+}
+function toggleUserForm() {
+  const role = $('#uf-role')?.value, scope = $('#uf-scope')?.value;
+  $('#uf-admin')?.classList.toggle('hidden', role !== 'admin');
+  $('#uf-brigade')?.classList.toggle('hidden', role !== 'brigade');
+  $('#uf-commands')?.classList.toggle('hidden', scope !== 'commands');
+  $('#uf-brigades')?.classList.toggle('hidden', scope !== 'brigades');
+}
+async function saveUser(form) {
+  const fd = new FormData(form);
+  const id = fd.get('id') || '';
+  const existing = id ? DB.users.find(x => x.id === id) : null;
+  const username = String(fd.get('username') || '').trim();
+  const password = String(fd.get('password') || '');
+  const role = existing && existing.id === me.id ? existing.role : (fd.get('role') || 'admin');
+  if (!/^[A-Za-z0-9_.\-א-ת]{2,32}$/.test(username)) return toast('שם משתמש לא תקין (2-32 תווים, ללא רווחים)', 'err');
+  if (!existing && password.length < 4) return toast('סיסמה חייבת להכיל לפחות 4 תווים', 'err');
+  if (existing && password && password.length < 4) return toast('סיסמה קצרה מדי', 'err');
+  const p = { id, username, displayName: String(fd.get('displayName') || '').trim(), role };
+  if (role === 'admin') {
+    const scopeType = fd.get('scopeType');
+    p.perms = { scopeType, scopeIds: scopeType === 'commands' ? fd.getAll('scopeCmd') : scopeType === 'brigades' ? fd.getAll('scopeBrg') : [],
+      canEdit: !!fd.get('canEdit'), canDelete: !!fd.get('canDelete'), canImport: !!fd.get('canImport'), canExport: !!fd.get('canExport') };
+    if (scopeType !== 'all' && !p.perms.scopeIds.length) return toast('בחר לפחות פיקוד/חטיבה אחד', 'err');
+  } else if (role === 'brigade') {
+    p.brigadeId = fd.get('brigadeId'); if (!p.brigadeId) return toast('בחר חטיבה', 'err');
+  }
+  try {
+    await mutate('app_save_user', { p, p_password: password });
+    ui.userEdit = null; await loadState(); toast(existing ? (password ? 'עודכן ✓ — בכניסה הבאה יקבע סיסמה חדשה' : 'המשתמש עודכן ✓') : 'המשתמש נוצר ✓ — בכניסה הראשונה יקבע סיסמה אישית'); render();
+  } catch (e) { fail(e); }
+}
+function deleteUser(id) {
+  const u = DB.users.find(x => x.id === id); if (!u || u.id === me.id) return;
+  confirmBox(`למחוק את המשתמש <b>${esc(u.username)}</b>?`, () => { mutate('app_delete_user', { p_id: id }).then(reloadAndRender).catch(fail); }, 'מחק');
+}
+function resetPw(id) {
+  const u = DB.users.find(x => x.id === id);
+  promptBox(`איפוס סיסמה — ${u.username}`, 'סיסמה חדשה (לפחות 4 תווים)', v => {
+    if (v.length < 4) { toast('קצרה מדי', 'err'); return false; }
+    mutate('app_reset_password', { p_user_id: id, p_password: v }).then(async () => { toast('הסיסמה אופסה ✓ — בכניסה הבאה המשתמש יקבע סיסמה חדשה'); await reloadAndRender(); }).catch(fail);
+  });
+}
+function copyLink(id) {
+  const u = DB.users.find(x => x.id === id);
+  const link = `${location.origin}${location.pathname}#auto=${encodeURIComponent(u.username)}~${u.accessToken}`;
+  openModal('קישור כניסה ייעודי', `<p class="text-sm mb-2">קישור שמחבר ישירות את <b>${esc(u.username)}</b> לפורטל החטיבה, מכל מכשיר, בלי להקליד סיסמה:</p>
+    <textarea readonly class="inp ltr text-xs" rows="3" onclick="this.select()">${esc(link)}</textarea>
+    <p class="text-xs text-amber-700 mt-2 leading-5">⚠ מי שמחזיק בקישור נכנס כמשתמש הזה — שלח רק לנציג החטיבה. איפוס סיסמה מבטל את הקישור.</p>`,
+    [{ label: '📋 העתק', cls: 'btn-primary', action: () => { navigator.clipboard?.writeText(link).then(() => toast('הועתק ✓'), () => toast('העתק ידנית מהתיבה', 'err')); } }, { label: 'סגור' }]);
+}
+
+// ===================== גיבוי והגדרות =====================
+function backupView() {
+  return `<h1 class="text-2xl font-black mb-4">גיבוי, שחזור והגדרות</h1>
+    <div class="grid md:grid-cols-2 gap-3">
+      <div class="card p-4"><h3 class="font-bold mb-1">💾 ייצוא גיבוי מלא (JSON)</h3><p class="text-xs text-slate-500 mb-3">פיקודים, חטיבות, תקנים וחניכים (ללא סיסמאות). מומלץ פעם בשבוע.</p>
+        <button data-action="backup-export" class="btn btn-primary">⬇ הורד קובץ גיבוי</button></div>
+      <div class="card p-4"><h3 class="font-bold mb-1">♻ שחזור מגיבוי</h3><p class="text-xs text-slate-500 mb-3">מחליף את כל החטיבות והחניכים בשרת בתוכן הקובץ (המשתמשים לא משתנים). מתאים גם לקובץ גיבוי מהגרסה המקומית.</p>
+        <input type="file" id="backup-file" accept=".json,application/json" class="inp"></div>
+      <div class="card p-4"><h3 class="font-bold mb-1">📊 מצב המערכת</h3>
+        <div class="text-sm leading-7">פיקודים: <b>${DB.commands.length}</b> · חטיבות: <b>${DB.brigades.length}</b> · חניכים: <b>${DB.trainees.length}</b> · משתמשים: <b>${DB.users.length}</b><br>
+        <span class="${netCls()}"></span> הנתונים נשמרים בשרת ומסונכרנים לכל המכשירים</div></div>
+      <div class="card p-4 border-red-200"><h3 class="font-bold mb-1 text-red-700">⚠ אזור מסוכן</h3><p class="text-xs text-slate-500 mb-3">מוחק את כל החטיבות, החניכים ומשתמשי החטיבות (למשל לפני עלייה לאוויר, כדי למחוק את נתוני הדוגמה). מומלץ לייצא גיבוי קודם.</p>
+        <button data-action="wipe-data" class="btn btn-danger">מחק את כל החטיבות והחניכים</button></div>
+    </div>
+    <div class="card p-4 mt-3 text-sm leading-7"><h3 class="font-bold mb-1">🔗 חיבור Google Forms</h3>
+      1. צור Google Form עם השאלות: שם מלא, ת"ז, יישוב, תפקיד, סטטוס, חטיבה.<br>
+      2. בטופס: תגובות ← "קישור ל-Sheets".<br>
+      3. בגיליון שנוצר: קובץ ← שיתוף ← פרסום באינטרנט ← CSV ← פרסם, והעתק את הקישור.<br>
+      4. לשונית <b>ייבוא / סנכרון</b> ← הדבק את הקישור ← טען ← מיפוי ← מיזוג. מעכשיו כפתור <b>"סנכרן שוב"</b> מושך את כל התשובות החדשות.</div>`;
+}
+function backupExport() {
+  downloadFile(`גיבוי_מערכת_הכשרות_${ymd()}.json`, JSON.stringify({ type: 'full-backup', version: 2, exportedAt: new Date().toISOString(), data: { commands: DB.commands, trainings: DB.trainings, brigades: DB.brigades, targets: DB.targets, trainees: DB.trainees } }, null, 2), 'application/json');
+}
+async function backupImport(file) {
+  if (!file) return;
+  try {
+    const j = JSON.parse(await file.text());
+    const data = j.type === 'full-backup' ? j.data : j;
+    if (!data || !Array.isArray(data.brigades) || !Array.isArray(data.trainees)) throw new Error('קובץ גיבוי לא תקין');
+    confirmBox(`לשחזר גיבוי עם <b>${data.brigades.length}</b> חטיבות ו-<b>${data.trainees.length}</b> חניכים?<br>כל החטיבות והחניכים הנוכחיים בשרת יוחלפו.`, () => {
+      mutate('app_import_backup', { p: { trainings: data.trainings || [], brigades: data.brigades, targets: data.targets, trainees: data.trainees } })
+        .then(async r => { await reloadAndRender(); toast(`שוחזרו ${r.brigades} חטיבות ו-${r.trainees} חניכים ✓`); }).catch(fail);
+    }, 'שחזר');
+  } catch (e) { toast('שגיאה: ' + e.message, 'err'); }
+}
+
+// ===================== ייצוא לאקסל =====================
+function safeSheetName(name, used) {
+  let base = String(name).replace(/[\[\]:*?\/\\]/g, '').slice(0, 31).trim() || 'גיליון';
+  let n = base, i = 2;
+  while (used.has(n)) { const suf = ` (${i++})`; n = base.slice(0, 31 - suf.length) + suf; }
+  used.add(n); return n;
+}
+function exportXLSX() {
+  if (typeof XLSX === 'undefined') return toast('ספריית האקסל לא נטענה — בדוק חיבור לאינטרנט', 'err');
+  const vis = visibleBrigades();
+  const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
+  const rows = [['דוח מעקב הכשרות והסמכות — ' + curT().name], ['הופק: ' + new Date().toLocaleString('he-IL') + ' · ע"י ' + (me.displayName || me.username)], [],
+    ['פיקוד', 'חטיבה / גזרה', 'תקן', 'מוסמכים', 'בתהליך', 'נדרש רענון', 'לא מוסמכים', 'סה"כ רשומים', 'יתרה להסמכה', 'אחוז עמידה']];
+  const pctRows = [];
+  const push = (a, b, s) => { rows.push([a, b, s.target, s.cert, s.inProg, s.refresh, s.notCert, s.total, s.remaining, s.target ? s.cert / s.target : 0]); pctRows.push(rows.length - 1); };
+  for (const c of DB.commands) {
+    const bs = vis.filter(b => b.commandId === c.id); if (!bs.length) continue;
+    bs.forEach(b => push(c.name, b.name, calcStats([b])));
+    push('סה"כ ' + c.name, '', calcStats(bs)); rows.push([]);
+  }
+  push('סה"כ ארצי', '', calcStats(vis));
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  pctRows.forEach(r => { const a = XLSX.utils.encode_cell({ r, c: 9 }); if (ws[a]) ws[a].z = '0%'; });
+  ws['!cols'] = [{ wch: 22 }, { wch: 22 }, { wch: 8 }, { wch: 10 }, { wch: 9 }, { wch: 11 }, { wch: 11 }, { wch: 12 }, { wch: 13 }, { wch: 12 }];
+  ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 9 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } }];
+  const used = new Set();
+  XLSX.utils.book_append_sheet(wb, ws, safeSheetName('דשבורד', used));
+  for (const c of DB.commands) for (const b of vis.filter(x => x.commandId === c.id)) {
+    const s = calcStats([b]);
+    const r2 = [[`${b.name} — ${c.name}`], [`תקן: ${s.target} · מוסמכים: ${s.cert} · יתרה: ${s.remaining} · עמידה: ${s.pct}%`],
+      ['#', 'שם מלא', 'ת"ז / מ"א', 'יישוב', 'תפקיד', 'סטטוס הכשרה', 'תאריך הסמכה', 'הערות', 'עודכן לאחרונה']];
+    traineesOf(b.id).sort((x, y) => x.name.localeCompare(y.name, 'he', { numeric: true })).forEach((t, i) => r2.push([i + 1, t.name, String(t.tz || ''), t.settlement, t.role, t.status, fmtDate(t.certDate), t.notes, fmtDateTime(t.updatedAt)]));
+    const w2 = XLSX.utils.aoa_to_sheet(r2);
+    w2['!cols'] = [{ wch: 5 }, { wch: 20 }, { wch: 13 }, { wch: 15 }, { wch: 10 }, { wch: 13 }, { wch: 13 }, { wch: 26 }, { wch: 16 }];
+    w2['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
+    w2['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 2, c: 0 }, e: { r: Math.max(r2.length - 1, 2), c: 8 } }) };
+    XLSX.utils.book_append_sheet(wb, w2, safeSheetName(b.name, used));
+  }
+  downloadFile(`${curT().name}_${ymd()}.xlsx`, new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })]), 'application/octet-stream').then(ok => { if (ok) toast('קובץ האקסל נוצר ✓'); });
+}
+
+// ===================== ייצוא PDF =====================
+function openPdfModal() {
+  const vis = visibleBrigades();
+  const cur = ui.tab.startsWith('b:') ? ui.tab.slice(2) : '';
+  openModal('ייצוא דוח PDF', `<div class="space-y-3 text-sm">
+    <label class="flex items-center gap-2"><input type="radio" name="pdfscope" value="dashboard" ${cur ? '' : 'checked'}> דשבורד מסכם בלבד</label>
+    <label class="flex flex-wrap items-center gap-2"><input type="radio" name="pdfscope" value="brigade" ${cur ? 'checked' : ''}> חטיבה ספציפית:
+      <select id="pdf-brigade" class="inp !w-auto !py-1">${vis.map(b => `<option value="${b.id}" ${b.id === cur ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
+    <label class="flex items-center gap-2"><input type="radio" name="pdfscope" value="full"> דוח מלא — דשבורד + כל החטיבות</label>
+    <p class="text-xs text-slate-500">"הדפסה" פותח את חלון ההדפסה של הדפדפן — שם אפשר גם "שמור כ-PDF".</p></div>`,
+    [{ label: '⬇ הורד PDF', cls: 'btn-primary', action: m => { doPdf('download', m); } },
+     ...(DL ? [] : [{ label: '🖨 הדפסה', cls: 'btn-dark', action: m => { doPdf('print', m); } }]), { label: 'ביטול' }]);
+}
+// --- אבני בניין לדוח (משותפות להדפסה ול-PDF) ---
+const kpisHtml = (s, labels = ['תקן', 'מוסמכים', 'יתרה להסמכה', 'אחוז עמידה']) =>
+  `<div class="kpis"><div class="kpi"><span>${labels[0]}</span><b>${s.target}</b></div><div class="kpi"><span>${labels[1]}</span><b class="g">${s.cert}</b></div><div class="kpi"><span>${labels[2]}</span><b class="${s.remaining ? pctClassRep(s.pct) : 'g'}">${s.remaining}</b></div><div class="kpi"><span>${labels[3]}</span><b class="${pctClassRep(s.pct)}">${s.pct}%</b></div></div>`;
+const DASH_THEAD = '<tr><th>פיקוד</th><th>חטיבה / גזרה</th><th>תקן</th><th>מוסמכים</th><th>בתהליך</th><th>רענון</th><th>יתרה</th><th>% עמידה</th></tr>';
+const BRIG_THEAD = '<tr><th>#</th><th>שם מלא</th><th>ת"ז / מ"א</th><th>יישוב</th><th>תפקיד</th><th>סטטוס</th><th>תאריך הסמכה</th><th>הערות</th></tr>';
+function dashRows(vis) {
+  const rows = [];
+  for (const c of DB.commands) {
+    const bs = vis.filter(b => b.commandId === c.id); if (!bs.length) continue;
+    for (const b of bs) { const s = calcStats([b]); rows.push(`<tr><td>${esc(c.name)}</td><td>${esc(b.name)}</td><td>${s.target}</td><td>${s.cert}</td><td>${s.inProg}</td><td>${s.refresh}</td><td class="${s.remaining ? pctClassRep(s.pct) : 'g'}">${s.remaining}</td><td class="${pctClassRep(s.pct)}"><b>${s.pct}%</b></td></tr>`); }
+    const s = calcStats(bs); rows.push(`<tr class="sum"><td colspan="2">סה"כ ${esc(c.name)}</td><td>${s.target}</td><td>${s.cert}</td><td>${s.inProg}</td><td>${s.refresh}</td><td>${s.remaining}</td><td>${s.pct}%</td></tr>`);
+  }
+  const n = calcStats(vis);
+  rows.push(`<tr class="nat"><td colspan="2">סה"כ</td><td>${n.target}</td><td>${n.cert}</td><td>${n.inProg}</td><td>${n.refresh}</td><td>${n.remaining}</td><td>${n.pct}%</td></tr>`);
+  return rows;
+}
+function brigadeRows(b) {
+  return traineesOf(b.id).sort((x, y) => x.name.localeCompare(y.name, 'he', { numeric: true })).map((t, i) =>
+    `<tr><td>${i + 1}</td><td>${esc(t.name)}</td><td>${esc(t.tz)}</td><td>${esc(t.settlement)}</td><td>${esc(t.role)}</td><td class="${t.status === 'מוסמך' ? 'g' : t.status === 'לא מוסמך' ? 'r' : 'o'}"><b>${esc(t.status)}</b></td><td>${fmtDate(t.certDate)}</td><td>${esc(t.notes)}</td></tr>`);
+}
+const brigadeTitle = b => `<h2>${esc(b.name)} <span style="font-weight:400;font-size:12px;color:#64748b">· ${esc(getCommand(b.commandId)?.name || '')}</span></h2>`;
+function reportHeadHtml(scope, bid) {
+  const title = scope === 'dashboard' ? 'דשבורד מסכם' : scope === 'full' ? 'דוח מלא — כל החטיבות' : (getBrigade(bid)?.name || '');
+  return `<div class="rep-head"><div><div class="rep-title">${esc(curT()?.name || 'דוח מעקב הכשרות')}</div><div class="rep-sub">${esc(title)}</div></div>
+    <div class="rep-meta">הופק: ${new Date().toLocaleString('he-IL')}<br>ע"י: ${esc(me.displayName || me.username)}</div></div>`;
+}
+// מקטעי הדוח: כותרת + טבלה (שורות) — משמש לחלוקה לעמודים
+function reportSections(scope, bid) {
+  const vis = visibleBrigades(), secs = [];
+  if (scope !== 'brigade') secs.push({ newPage: false, head: kpisHtml(calcStats(vis)) + '<h2>סיכום לפי פיקודים וחטיבות</h2>', cont: '<h2>סיכום לפי פיקודים וחטיבות (המשך)</h2>', thead: DASH_THEAD, rows: dashRows(vis), empty: 8 });
+  const list = scope === 'full' ? vis : scope === 'brigade' ? [getBrigade(bid)].filter(Boolean) : [];
+  for (const b of list) secs.push({ newPage: scope === 'full', head: brigadeTitle(b) + kpisHtml(calcStats([b]), ['תקן', 'מוסמכים', 'יתרה', 'עמידה']), cont: `<h2>${esc(b.name)} (המשך)</h2>`, thead: BRIG_THEAD, rows: brigadeRows(b), empty: 8 });
+  return secs;
+}
+function reportHtml(scope, bid) { // גרסת הדפסה
+  let h = `<div class="report" dir="rtl">${reportHeadHtml(scope, bid)}`;
+  for (const s of reportSections(scope, bid)) h += `<div class="${s.newPage ? 'pdf-break' : ''}">${s.head}<table><thead>${s.thead}</thead><tbody>${s.rows.join('') || `<tr><td colspan="${s.empty}">אין רשומות</td></tr>`}</tbody></table></div>`;
+  return h + '</div>';
+}
+// יצירת PDF: כל עמוד A4 נבנה ונמדד בנפרד בתוך iframe (מסמך LTR נקי) ומצולם — עברית תקינה וללא חיתוך שורות
+async function buildPdf(scope, bid) {
+  if (typeof html2canvas === 'undefined' || !window.jspdf) { toast('ספריות ה-PDF לא נטענו — השתמש ב"הדפסה"', 'err'); return; }
+  const W = 794, H = 1123, PT = 34, PB = 50, LIMIT = H - PT - PB;
+  const f = document.createElement('iframe');
+  f.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;opacity:0;pointer-events:none;border:0;z-index:-1`;
+  document.body.appendChild(f);
+  const css = document.getElementById('app-css').textContent;
+  const d = f.contentDocument;
+  d.open();
+  d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700;800&display=swap" rel="stylesheet"><style>${css}
+    body{margin:0;background:#fff}.pg{width:${W}px;height:${H}px;padding:${PT}px 34px ${PB}px;box-sizing:border-box;position:relative;overflow:hidden;background:#fff}
+    .pg-foot{position:absolute;bottom:18px;left:34px;right:34px;display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;border-top:1px solid #e2e8f0;padding-top:4px;font-family:'Heebo',Arial,sans-serif}</style></head><body></body></html>`);
+  d.close();
+  toast('מייצר PDF...');
+  try {
+    await Promise.race([d.fonts ? d.fonts.ready : Promise.resolve(), new Promise(r => setTimeout(r, 2500))]);
+    const pages = []; let inner;
+    const newPage = () => { const pg = d.createElement('div'); pg.className = 'pg'; inner = d.createElement('div'); inner.className = 'report'; inner.setAttribute('dir', 'rtl'); pg.appendChild(inner); d.body.appendChild(pg); pages.push(pg); };
+    const fits = () => inner.offsetHeight <= LIMIT;
+    const add = html => { inner.insertAdjacentHTML('beforeend', html); return inner.lastElementChild; };
+    const addTable = thead => add(`<table><thead>${thead}</thead><tbody></tbody></table>`).querySelector('tbody');
+    newPage(); add(reportHeadHtml(scope, bid));
+    for (const s of reportSections(scope, bid)) {
+      if (s.newPage) newPage();
+      const headEl = add(`<div>${s.head}</div>`);
+      if (!fits()) { headEl.remove(); newPage(); add(`<div>${s.head}</div>`); }
+      let tbody = addTable(s.thead);
+      const rows = s.rows.length ? s.rows : [`<tr><td colspan="${s.empty}">אין רשומות</td></tr>`];
+      for (const r of rows) {
+        tbody.insertAdjacentHTML('beforeend', r);
+        if (!fits() && tbody.children.length > 0) {
+          tbody.lastElementChild.remove();
+          if (!tbody.children.length) tbody.closest('table').remove();
+          newPage(); add(`<div>${s.cont}</div>`); tbody = addTable(s.thead); tbody.insertAdjacentHTML('beforeend', r);
+        }
+      }
+    }
+    pages.forEach((p, i) => p.insertAdjacentHTML('beforeend', `<div class="pg-foot" dir="rtl"><span>דוח מעקב הכשרות והסמכות</span><span>עמוד ${i + 1} מתוך ${pages.length}</span></div>`));
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    for (let i = 0; i < pages.length; i++) {
+      pages.forEach((p, j) => { p.style.display = j === i ? 'block' : 'none'; });
+      const c = await html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff', windowWidth: W, windowHeight: H, useCORS: true, logging: false });
+      if (i) pdf.addPage();
+      pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+    }
+    const ok = await downloadFile(`${curT().name}_${scope === 'brigade' ? (getBrigade(bid)?.name || '') + '_' : scope === 'full' ? 'מלא_' : ''}${ymd()}.pdf`, pdf.output('blob'), 'application/pdf');
+    if (ok) toast(`קובץ ה-PDF נוצר ✓ (${pages.length} עמודים)`);
+  } catch (e) { toast('שגיאה ביצירת PDF: ' + e.message, 'err'); }
+  finally { f.remove(); }
+}
+function doPdf(mode, modal) {
+  const scope = modal.querySelector('input[name=pdfscope]:checked').value;
+  const bid = modal.querySelector('#pdf-brigade')?.value;
+  if (scope === 'brigade' && !getBrigade(bid)) return toast('בחר חטיבה', 'err');
+  if (mode === 'print') { $('#print-area').innerHTML = reportHtml(scope, bid); setTimeout(() => window.print(), 150); return; }
+  buildPdf(scope, bid);
+}
+window.addEventListener('afterprint', () => { $('#print-area').innerHTML = ''; });
+
+// ===================== אירועים =====================
+const actions = {
+  'logout': logout,
+  'change-pw': changePassword,
+  'open-training': el => openTraining(el.dataset.id),
+  'add-training': addTraining,
+  'rename-training': el => renameTraining(el.dataset.id),
+  'delete-training': el => deleteTraining(el.dataset.id),
+  'pick-training': el => { selectTraining(el.dataset.id); ui.imp = { parsed: null }; ui.search = ''; ui.fStatus = ''; ui.fRole = ''; render(); },
+  'open-tab': el => { ui.tab = el.dataset.tab; ui.search = ''; ui.fStatus = ''; ui.fRole = ''; ui.sort = { field: 'name', dir: 1 }; ui.userEdit = null; render(); window.scrollTo(0, 0); },
+  'sort': el => { const f = el.dataset.field; ui.sort = ui.sort.field === f ? { field: f, dir: -ui.sort.dir } : { field: f, dir: 1 }; render(); },
+  'add-row': el => addRow(el.dataset.bid),
+  'delete-row': el => deleteRow(el.dataset.id),
+  'delete-selected': deleteSelected,
+  'add-brigade': el => addBrigade(el.dataset.cmd),
+  'rename-brigade': el => renameBrigade(el.dataset.id),
+  'delete-brigade': el => deleteBrigade(el.dataset.id),
+  'export-xlsx': exportXLSX,
+  'export-pdf': openPdfModal,
+  'imp-url': loadFromUrl,
+  'imp-paste': () => { const t = $('#imp-paste').value; const rows = parseDelimited(t); if (!rows.length) return toast('אין טקסט לעיבוד', 'err'); setParsed([{ name: 'הדבקה', rows }], 'paste'); },
+  'run-import': runImport,
+  'cancel-import': () => { ui.imp = { parsed: null }; renderImportStage(); },
+  'resync': quickResync,
+  'edit-user': el => { ui.userEdit = el.dataset.id; render(); $('#user-form')?.scrollIntoView({ behavior: 'smooth' }); },
+  'cancel-user': () => { ui.userEdit = null; render(); },
+  'reset-pw': el => resetPw(el.dataset.id),
+  'copy-link': el => copyLink(el.dataset.id),
+  'delete-user': el => deleteUser(el.dataset.id),
+  'backup-export': backupExport,
+  'wipe-data': () => confirmBox('למחוק את כל החטיבות, החניכים ומשתמשי החטיבות מהשרת? (מנהלים יישמרו)', () => { mutate('app_wipe').then(async () => { await reloadAndRender(); toast('הנתונים נמחקו'); }).catch(fail); }, 'מחק הכל')
+};
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-action]'); if (!a) return;
+  const fn = actions[a.dataset.action]; if (fn) { e.preventDefault(); fn(a, e); }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const fid = e.target.getAttribute('id'); // לא e.target.id — בטופס המשתמש יש שדה בשם id שמסתיר אותו
+  if (fid === 'login-form') login(e.target);
+  else if (fid === 'quick-form') quickAdd(e.target);
+  else if (fid === 'user-form') saveUser(e.target);
+  else if (fid === 'forced-pw-form') forcedPw(e.target);
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.field && el.dataset.id) return updateTrainee(el.dataset.id, el.dataset.field, el.value, el);
+  if (el.dataset.target) return setTarget(el.dataset.target, el.value);
+  if (el.id === 'sh-fstatus') { ui.fStatus = el.value; return refreshTable(); }
+  if (el.id === 'sh-frole') { ui.fRole = el.value; return refreshTable(); }
+  if (el.id === 'chk-all') { $$('.row-check').forEach(c => c.checked = el.checked); return; }
+  if (el.id === 'uf-role' || el.id === 'uf-scope') return toggleUserForm();
+  if (el.id === 'imp-file') { handleImportFile(el.files[0]); el.value = ''; return; }
+  if (el.id === 'backup-file') { backupImport(el.files[0]); el.value = ''; return; }
+  if (el.dataset.impmap) { ui.imp.mapping[el.dataset.impmap] = el.value; if (el.dataset.impmap === 'brigade' && !el.value && ui.imp.assign === 'column') ui.imp.assign = 'fixed'; return renderImportStage(); }
+  if (el.dataset.imp) { ui.imp[el.dataset.imp] = el.type === 'checkbox' ? el.checked : el.value; return renderImportStage(); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'sh-search') { ui.search = e.target.value; refreshTable(); } });
+document.addEventListener('keydown', e => {
+  const el = e.target;
+  if (e.key === 'Enter' && el.matches('#sheet-body input[data-field]')) {
+    e.preventDefault(); const f = el.dataset.field; const tr = el.closest('tr'); el.blur();
+    const next = (e.shiftKey ? tr.previousElementSibling : tr.nextElementSibling)?.querySelector(`[data-field="${f}"]`);
+    if (next) { next.focus(); next.select?.(); }
+  }
+  if (e.key === 'Escape') $('#modal-root')?.lastElementChild?.remove();
+});
+// ===================== אתחול =====================
+async function init() {
+  const m = location.hash.match(/^#auto=([^~]+)~(\w+)/);
+  if (m) {
+    history.replaceState(null, '', location.pathname + location.search);
+    try { const r = await api('app_login_link', { p_username: decodeURIComponent(m[1]), p_access: m[2] }); setToken(r.token); }
+    catch (e) { setTimeout(() => toast(e.message, 'err'), 300); }
+  }
+  if (TOKEN) {
+    render();
+    try { await loadState(); }
+    catch (e) {
+      if (!String(e.raw || '').includes('unauthorized')) {
+        $('#app').innerHTML = `<div class="min-h-screen grid place-items-center p-6"><div class="card p-6 text-center max-w-sm"><div class="text-3xl mb-2">⚠</div><p class="font-bold mb-1">לא ניתן להתחבר לשרת</p><p class="text-sm text-slate-500 mb-4">${esc(e.message)}</p><button onclick="location.reload()" class="btn btn-primary">נסה שוב</button></div></div>`;
+        return;
+      }
+      setToken(''); me = null;
+    }
+  }
+  render();
+}
+init();
+</script>
+</body>
+</html>
