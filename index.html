@@ -629,10 +629,12 @@ function sheetView(b) {
         <select id="sh-frole" class="inp !w-auto"><option value="">כל התפקידים</option>${ROLES.map(s => `<option ${ui.fRole === s ? 'selected' : ''} value="${esc(s)}">${esc(s)}</option>`).join('')}</select>
         ${can('add') ? `<button data-action="add-row" data-bid="${b.id}" class="btn btn-primary">+ הוסף שורה</button>` : ''}
         ${del ? `<button data-action="delete-selected" class="btn btn-danger">🗑 מחק נבחרים</button>` : ''}
+        ${can('import') && me.role !== 'brigade' ? `<label class="btn btn-dark cursor-pointer">📤 העלאת טבלה<input type="file" id="sheet-file" data-bid="${b.id}" accept=".csv,.tsv,.txt,.xlsx,.xls" class="hidden"></label>` : ''}
         ${can('export') || me.role === 'brigade' ? `<button data-action="brig-xlsx" data-bid="${b.id}" class="btn btn-light">📊 אקסל</button><button data-action="brig-pdf" data-bid="${b.id}" class="btn btn-light">📄 PDF</button>` : ''}
         <span id="sh-count" class="text-xs text-slate-500 mr-auto"></span>
       </div>
       <datalist id="dl-set">${sets.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+      ${me.role !== 'brigade' ? `<div id="imp-stage" class="mb-3">${ui.imp.parsed && ui.imp.ctx === b.id ? importStageView() : ''}</div>` : ''}
       <div class="sheet overflow-auto max-h-[64vh] rounded-lg border border-slate-300">
         <table class="w-full text-sm min-w-[980px]">
           <thead><tr>
@@ -893,7 +895,7 @@ async function fetchSheetRows(url) {
   if (/^\s*<(!doctype|html)/i.test(text)) throw new Error('הקישור החזיר דף אינטרנט ולא CSV — ודא שהגיליון מפורסם לאינטרנט כ-CSV');
   return parseDelimited(text);
 }
-function setParsed(sheets, source, url = '') {
+function setParsed(sheets, source, url = '', opts = {}) {
   const withH = sheets.filter(s => findHeaderRow(s.rows) >= 0);
   const base = withH[0] || sheets[0];
   const h = Math.max(findHeaderRow(base.rows), 0);
@@ -906,6 +908,7 @@ function setParsed(sheets, source, url = '') {
     assign: mapping.brigade ? 'column' : multi ? 'sheet' : 'fixed', fixedBrigade: curB, autoCreate: false, autoCommand: DB.commands[0]?.id };
   ui.imp.trainingId = ui.training || DB.trainings[0]?.id || '';
   if (me.role === 'brigade') { ui.imp.assign = 'fixed'; ui.imp.fixedBrigade = me.brigadeId; }
+  if (opts.brigadeId) { ui.imp.ctx = opts.brigadeId; ui.imp.assign = 'fixed'; ui.imp.fixedBrigade = opts.brigadeId; }
   renderImportStage();
   toast(`נקראו ${sheets.reduce((a, s) => a + s.rows.length, 0)} שורות — בדוק את מיפוי העמודות`);
   $('#imp-stage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -944,8 +947,21 @@ function buildRecords(imp) {
   }
   return { recs, newNames, unresolved };
 }
+function findExisting(r, tid) {
+  if (r.tz) return DB.trainees.find(t => t.trainingId === tid && tzKey(t.tz) === tzKey(r.tz));
+  return DB.trainees.find(t => t.trainingId === tid && t.brigadeId === r.brigadeId && normH(t.name) === normH(r.name));
+}
 async function mergeRecords(recs, tid) {
-  const rows = recs.filter(r => r.brigadeId).map(r => ({ brigadeId: r.brigadeId, name: r.name, tz: r.tz, settlement: r.settlement, role: r.role, status: r.status, certDate: r.certDate, notes: r.notes }));
+  // אדם שכבר קיים בהכשרה: משנים רק סטטוס (אם השתנה). שום פרט אחר לא נדרס, והוא לא עובר חטיבה.
+  const rows = recs.filter(r => r.brigadeId).map(r => {
+    const ex = findExisting(r, tid);
+    if (ex) {
+      const changed = !!r.status && r.status !== ex.status;
+      return { brigadeId: ex.brigadeId, name: ex.tz ? '' : ex.name, tz: ex.tz, settlement: '', role: '', notes: '',
+        status: changed ? r.status : '', certDate: changed && r.status === 'מוסמך' ? (r.certDate || today()) : '' };
+    }
+    return { brigadeId: r.brigadeId, name: r.name, tz: r.tz, settlement: r.settlement, role: r.role, status: r.status, certDate: r.certDate, notes: r.notes };
+  });
   const res = { added: 0, updated: 0, same: 0, moved: 0, skipped: recs.length - rows.length };
   for (let i = 0; i < rows.length; i += 400) {
     const r = await mutate('app_merge_trainees2', { p_training: tid, p_rows: rows.slice(i, i + 400) });
@@ -956,10 +972,10 @@ async function mergeRecords(recs, tid) {
 function reportModal(res, extra = '') {
   openModal('תוצאות מיזוג', `<div class="grid grid-cols-2 gap-2 text-center">
     <div class="rounded-xl bg-green-50 p-3"><div class="text-2xl font-black text-green-700">${res.added}</div><div class="text-xs">נוספו</div></div>
-    <div class="rounded-xl bg-sky-50 p-3"><div class="text-2xl font-black text-sky-700">${res.updated}</div><div class="text-xs">עודכנו</div></div>
+    <div class="rounded-xl bg-sky-50 p-3"><div class="text-2xl font-black text-sky-700">${res.updated}</div><div class="text-xs">סטטוס עודכן</div></div>
     <div class="rounded-xl bg-slate-50 p-3"><div class="text-2xl font-black">${res.same}</div><div class="text-xs">ללא שינוי</div></div>
     <div class="rounded-xl bg-amber-50 p-3"><div class="text-2xl font-black text-amber-700">${res.skipped}</div><div class="text-xs">דולגו (חטיבה לא קיימת / ללא הרשאה)</div></div></div>
-    ${res.moved ? `<p class="text-sm mt-3">🔀 ${res.moved} רשומות הועברו לחטיבה אחרת לפי הקובץ.</p>` : ''}${extra}`);
+    <p class="text-xs text-slate-500 mt-3 leading-5">👤 אנשים שכבר היו רשומים: עודכן רק הסטטוס, ורק אם השתנה. שאר הפרטים לא שונו.</p>${extra}`);
 }
 async function runImport() {
   const imp = ui.imp;
@@ -1002,7 +1018,7 @@ async function loadFromUrl() {
       <p class="text-sm leading-7">בגוגל שיטס: <b>קובץ ← שיתוף ← פרסום באינטרנט</b> ← בחר את הגיליון ← פורמט <b>CSV</b> ← פרסם, והדבק כאן את הקישור שמתקבל.<br>לחלופין: הורד את הגיליון כ-XLSX/CSV והעלה אותו כקובץ, או העתק-הדבק את הטבלה.</p>`);
   }
 }
-async function handleImportFile(file) {
+async function handleImportFile(file, opts = {}) {
   if (!file) return;
   try {
     const name = file.name.toLowerCase();
@@ -1010,12 +1026,12 @@ async function handleImportFile(file) {
       const buf = await file.arrayBuffer();
       let text = new TextDecoder('utf-8').decode(buf);
       if (text.includes(String.fromCharCode(0xFFFD))) { try { text = new TextDecoder('windows-1255').decode(buf); } catch (e) { } }
-      setParsed([{ name: file.name.replace(/\.\w+$/, ''), rows: parseDelimited(text) }], 'file');
+      setParsed([{ name: file.name.replace(/\.\w+$/, ''), rows: parseDelimited(text) }], 'file', '', opts);
     } else {
       if (typeof XLSX === 'undefined') return toast('ספריית האקסל לא נטענה — בדוק חיבור לאינטרנט', 'err');
       const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
       const sheets = wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }).filter(r => r.some(c => String(c).trim() !== '')) }));
-      setParsed(sheets, 'file');
+      setParsed(sheets, 'file', '', opts);
     }
   } catch (e) { toast('שגיאה בקריאת הקובץ: ' + e.message, 'err'); }
 }
@@ -1045,19 +1061,20 @@ function importStageView() {
   const sel = selectedSheets(imp);
   const headers = [...new Set(sel.flatMap(s => sheetHeaders(s).headers).filter(Boolean))];
   const vis = visibleBrigades();
-  const isBrig = me.role === 'brigade';
+  const isBrig = me.role === 'brigade' || !!imp.ctx;
+  const lockB = getBrigade(me.role === 'brigade' ? me.brigadeId : imp.ctx);
   const { recs, newNames, unresolved } = buildRecords(imp);
   const preview = recs.slice(0, 8).map(r => {
     const b = getBrigade(r.brigadeId);
     const bl = b ? esc(b.name) : r.pendingBrigade ? `<span class="text-sky-700">🆕 ${esc(r.pendingBrigade)}</span>` : `<span class="text-red-600">❌ ${esc(r.unknownBrigade || '')}</span>`;
-    const ex = r.tz && DB.trainees.find(t => t.trainingId === imp.trainingId && tzKey(t.tz) === tzKey(r.tz));
-    return `<tr class="border-t"><td class="p-1.5">${esc(r.name)}</td><td class="p-1.5 ltr">${esc(r.tz)}</td><td class="p-1.5">${esc(r.role)}</td><td class="p-1.5">${esc(r.status)}</td><td class="p-1.5">${fmtDate(r.certDate)}</td><td class="p-1.5">${bl}</td><td class="p-1.5">${ex ? '<span class="chip bg-sky-100 text-sky-800">עדכון</span>' : '<span class="chip bg-green-100 text-green-800">חדש</span>'}</td></tr>`;
+    const ex = findExisting(r, imp.trainingId);
+    return `<tr class="border-t"><td class="p-1.5">${esc(r.name)}</td><td class="p-1.5 ltr">${esc(r.tz)}</td><td class="p-1.5">${esc(r.role)}</td><td class="p-1.5">${esc(r.status)}</td><td class="p-1.5">${fmtDate(r.certDate)}</td><td class="p-1.5">${bl}</td><td class="p-1.5">${!ex ? '<span class="chip bg-green-100 text-green-800">חדש</span>' : r.status && r.status !== ex.status ? `<span class="chip bg-sky-100 text-sky-800">סטטוס: ${esc(ex.status)} ← ${esc(r.status)}</span>` : '<span class="chip bg-slate-100 text-slate-500">קיים, ללא שינוי</span>'}</td></tr>`;
   }).join('');
   return `<div class="card p-4 border-2 border-emerald-300">
-    <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 mb-3">
+    ${imp.ctx ? `<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 mb-3 text-sm">📤 הקובץ ייכנס ל<b>${esc(lockB?.name || '')}</b> בהכשרה <b>${esc(getTraining(imp.trainingId)?.name || '')}</b>.<br><span class="text-xs text-slate-500">מי שכבר קיים — רק הסטטוס שלו יתעדכן (אם השתנה). חדשים — יתווספו.</span></div>` : `<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 mb-3">
       <label class="lbl !text-emerald-800">📚 לאיזו הכשרה לייבא את הקובץ? *</label>
       <select data-imp="trainingId" class="inp font-bold">${DB.trainings.map(t => `<option value="${t.id}" ${imp.trainingId === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
-      <p class="text-[11px] text-slate-500 mt-1">כל הרשומות בקובץ ייכנסו להכשרה הזו. ת"ז שכבר קיימת בהכשרה הזו — תתעדכן.</p></div>
+      <p class="text-[11px] text-slate-500 mt-1">כל הרשומות בקובץ ייכנסו להכשרה הזו. מי שכבר קיים בה — רק הסטטוס שלו יתעדכן (אם השתנה).</p></div>`}
     <h3 class="font-black text-lg mb-3">${isBrig ? 'בדוק שהעמודות זוהו נכון' : 'שלב 2: מיפוי עמודות ושיוך לחטיבות'}</h3>
     ${sheets.length > 1 ? `<div class="mb-3"><label class="lbl">גיליונות לייבוא</label><select data-imp="sheetMode" class="inp !w-auto">
       ${withH.length > 1 ? `<option value="all" ${imp.sheetMode === 'all' ? 'selected' : ''}>כל הגיליונות (${withH.length})</option>` : ''}
@@ -1065,7 +1082,7 @@ function importStageView() {
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 mb-4">
       ${IMPORT_FIELDS.filter(f => !isBrig || (f.key !== 'brigade' && f.key !== 'command')).map(f => `<div><label class="lbl">${f.label}${f.key === 'name' || f.key === 'tz' ? ' *' : ''}</label><select data-impmap="${f.key}" class="inp !py-1.5 text-sm ${imp.mapping[f.key] ? '!border-emerald-400 bg-emerald-50' : ''}"><option value="">— לא לייבא —</option>${headers.map(h => `<option value="${esc(h)}" ${imp.mapping[f.key] === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></div>`).join('')}
     </div>
-    ${isBrig ? `<div class="rounded-xl bg-amber-50 p-3 mb-3 text-sm">כל הרשומות ייכנסו ל<b>${esc(getBrigade(me.brigadeId)?.name || '')}</b>. ת"ז שכבר רשומה בחטיבה אחרת תדולג.</div>` : `    <div class="rounded-xl bg-slate-50 p-3 mb-3 space-y-2 text-sm">
+    ${isBrig ? `<div class="rounded-xl bg-amber-50 p-3 mb-3 text-sm">כל הרשומות ייכנסו ל<b>${esc(lockB?.name || '')}</b>. ת"ז שכבר רשומה בחטיבה אחרת באותה הכשרה תדולג.</div>` : `    <div class="rounded-xl bg-slate-50 p-3 mb-3 space-y-2 text-sm">
       <div class="font-bold">שיוך לחטיבה:</div>
       <label class="flex items-center gap-2 ${imp.mapping.brigade ? '' : 'opacity-50'}"><input type="radio" name="imp-assign" data-imp="assign" value="column" ${imp.assign === 'column' ? 'checked' : ''} ${imp.mapping.brigade ? '' : 'disabled'}> לפי עמודת "חטיבה" בקובץ</label>
       ${sheets.length > 1 ? `<label class="flex items-center gap-2"><input type="radio" name="imp-assign" data-imp="assign" value="sheet" ${imp.assign === 'sheet' ? 'checked' : ''}> לפי שם הגיליון</label>` : ''}
@@ -1419,7 +1436,7 @@ const actions = {
   'rename-training': el => renameTraining(el.dataset.id),
   'delete-training': el => deleteTraining(el.dataset.id),
   'pick-training': el => { selectTraining(el.dataset.id); ui.imp = { parsed: null }; ui.search = ''; ui.fStatus = ''; ui.fRole = ''; render(); },
-  'open-tab': el => { ui.tab = el.dataset.tab; if (ui.tab === 'home') { selectTraining(null); ui.imp = { parsed: null }; } ui.search = ''; ui.fStatus = ''; ui.fRole = ''; ui.sort = { field: 'name', dir: 1 }; ui.userEdit = null; render(); window.scrollTo(0, 0); },
+  'open-tab': el => { ui.tab = el.dataset.tab; ui.imp = { parsed: null }; if (ui.tab === 'home') selectTraining(null); ui.search = ''; ui.fStatus = ''; ui.fRole = ''; ui.sort = { field: 'name', dir: 1 }; ui.userEdit = null; render(); window.scrollTo(0, 0); },
   'sort': el => { const f = el.dataset.field; ui.sort = ui.sort.field === f ? { field: f, dir: -ui.sort.dir } : { field: f, dir: 1 }; render(); },
   'add-row': el => addRow(el.dataset.bid),
   'delete-row': el => deleteRow(el.dataset.id),
@@ -1463,6 +1480,7 @@ document.addEventListener('change', e => {
   if (el.id === 'chk-all') { $$('.row-check').forEach(c => c.checked = el.checked); return; }
   if (el.id === 'uf-role' || el.id === 'uf-scope') return toggleUserForm();
   if (el.id === 'imp-file') { handleImportFile(el.files[0]); el.value = ''; return; }
+  if (el.id === 'sheet-file') { handleImportFile(el.files[0], { brigadeId: el.dataset.bid }); el.value = ''; return; }
   if (el.id === 'backup-file') { backupImport(el.files[0]); el.value = ''; return; }
   if (el.dataset.impmap) { ui.imp.mapping[el.dataset.impmap] = el.value; if (el.dataset.impmap === 'brigade' && !el.value && ui.imp.assign === 'column') ui.imp.assign = 'fixed'; return renderImportStage(); }
   if (el.dataset.imp) { ui.imp[el.dataset.imp] = el.type === 'checkbox' ? el.checked : el.value; return renderImportStage(); }
