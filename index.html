@@ -1736,10 +1736,11 @@ function summaryFormHtml(settlements = []) {
       <div><label class="lbl">תאריך ההכשרה *</label><input name="date" type="date" class="inp" value="${today()}" required></div>
       <div><label class="lbl">מספר חניכים</label><input name="count" type="number" min="0" inputmode="numeric" class="inp" value="0"><div class="text-[11px] text-slate-400">מתעדכן לבד לפי הרשימה</div></div></div>
     <div><label class="lbl">מדריכים *</label><input name="instructors" class="inp" placeholder="שמות המדריכים" required></div>
-    <div><div class="flex items-center gap-2 mb-1"><span class="lbl !mb-0">פירוט החניכים</span>
-      <button type="button" data-action="sum-add-row" class="btn btn-light btn-sm mr-auto">+ הוסף חניך</button>
+    <div><div class="lbl">פירוט החניכים</div>
+      <div class="flex flex-wrap gap-2 mb-2">
+      <button type="button" data-action="sum-add-row" class="btn btn-light btn-sm">+ הוסף חניך</button>
       <button type="button" data-action="sum-paste-toggle" class="btn btn-light btn-sm">📋 הדבק רשימה</button>
-      <label class="btn btn-dark btn-sm cursor-pointer">📎 רשימה מקובץ<input type="file" accept=".xlsx,.xls,.csv,.pdf,.docx,image/*" class="hidden ocr-file" data-mode="sumlist"></label></div>
+      <label class="btn btn-dark btn-sm cursor-pointer">📎 רשימה מקובץ (אקסל)<input type="file" accept=".xlsx,.xls,.csv,.pdf,.docx,image/*" class="hidden ocr-file" data-mode="sumlist"></label></div>
       <div id="sum-paste" class="hidden mb-2 rounded-lg bg-sky-50 border border-sky-200 p-2"><div class="text-xs text-slate-600 mb-1">שורה לכל חניך: <b>שם</b> — או: <b>יישוב, שם, מ"א</b> (אפשר להדביק עמודות מאקסל)</div>
         <textarea id="sum-paste-text" rows="4" class="inp text-sm"></textarea><button type="button" data-action="sum-paste-apply" class="btn btn-dark btn-sm mt-1">הוסף לרשימה</button></div>
       <datalist id="sum-set">${settlements.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
