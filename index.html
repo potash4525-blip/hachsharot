@@ -1840,12 +1840,13 @@ function publicSummaryView() {
 // ===================== קישור לטופס מילוי (בלי התחברות, מוגן בקוד) =====================
 let FORM_LINK = null, FORM_INFO = null, FORM_SENT = [];
 const getFormLink = (bid, kind = 'entry', tid = ui.training) => DB.formLinks.find(f => f.brigadeId === bid && f.trainingId === tid && (f.kind || 'entry') === kind);
-const formUrl = token => `${location.origin}${location.pathname}#form=${token}`;
+const urlName = n => String(n || '').trim().replace(/["'״׳`]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+const formUrl = (token, bid) => { const n = urlName(getBrigade(bid)?.name); return `${location.origin}${location.pathname}#form=${token}${n ? '&' + n : ''}`; };
 const randomPin = () => String(Math.floor(1000 + Math.random() * 9000));
 const KIND_LABEL = { entry: 'טופס הזנת חניכים', summary: 'טופס סיכום הכשרה' };
 function formMessage(L) {
   const b = getBrigade(L.brigadeId), t = getTraining(L.trainingId);
-  return `${KIND_LABEL[L.kind || 'entry']} — ${b?.name || ''} (${t?.name || ''})\nקישור: ${formUrl(L.token)}\nקוד כניסה: ${L.pin}`;
+  return `${KIND_LABEL[L.kind || 'entry']} — *${b?.name || ''}* (${t?.name || ''})\nקישור: ${formUrl(L.token, L.brigadeId)}\nקוד כניסה: ${L.pin}`;
 }
 function linkBlock(bid, kind) {
   const L = getFormLink(bid, kind);
@@ -1855,7 +1856,7 @@ function linkBlock(bid, kind) {
     <button data-action="fl-create" data-bid="${bid}" data-kind="${kind}" class="btn btn-primary">🔗 צור קישור</button></div></div>`;
   return `<div class="rounded-xl border border-emerald-300 bg-emerald-50 p-3"><div class="font-bold">${kind === 'entry' ? '👤' : '📝'} ${KIND_LABEL[kind]} <span class="chip bg-emerald-600 text-white">פעיל</span></div>
     <p class="text-xs text-slate-500 my-1">${desc}</p>
-    <div class="ltr text-xs break-all bg-white rounded-lg border p-2 mt-1">${esc(formUrl(L.token))}</div>
+    <div class="ltr text-xs break-all bg-white rounded-lg border p-2 mt-1">${esc(formUrl(L.token, L.brigadeId))}</div>
     <div class="flex items-center gap-2 mt-2"><span class="lbl !mb-0">קוד:</span><span class="text-xl font-black tracking-widest ltr">${esc(L.pin)}</span><span class="text-xs text-slate-500 mr-auto">שליחות: ${L.submissions || 0}</span></div>
     <div class="flex flex-wrap gap-1.5 mt-2">
       <button data-action="fl-copy" data-bid="${bid}" data-kind="${kind}" class="btn btn-primary btn-sm">📋 העתק הודעה</button>
