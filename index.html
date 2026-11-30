@@ -180,7 +180,7 @@ async function mutate(fn, params) { const r = await call(fn, params); flashSaved
 const fail = e => toast((e && e.message) || String(e), 'err');
 async function loadState() {
   const s = await call('app_state');
-  DB = { commands: s.commands || [], trainings: s.trainings || [], brigades: s.brigades || [], targets: s.targets || [], trainees: s.trainees || [], users: s.users || [], meta: s.meta || {}, formLinks: s.formLinks || [], rev: s.rev };
+  DB = { commands: s.commands || [], trainings: s.trainings || [], brigades: s.brigades || [], targets: s.targets || [], trainees: s.trainees || [], users: s.users || [], meta: s.meta || {}, formLinks: s.formLinks || [], summaries: s.summaries || [], rev: s.rev };
   me = s.me;
   if (ui.training && !DB.trainings.some(t => t.id === ui.training)) ui.training = null;
   if (!ui.training && me.role === 'brigade') ui.training = DB.trainings[0]?.id || null;
@@ -257,7 +257,7 @@ async function downloadFile(name, content, mime) {
 }
 
 // ===================== מודאלים =====================
-function openModal(title, body, buttons = [{ label: 'סגור' }], wide = false) {
+function openModal(title, body, buttons = [{ label: 'סגור' }], wide = false, sticky = false) {
   const el = document.createElement('div');
   el.className = 'fixed inset-0 z-50 bg-slate-900/50 grid place-items-center p-3';
   el.innerHTML = `<div class="card w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} max-h-[90vh] overflow-auto">
@@ -267,7 +267,7 @@ function openModal(title, body, buttons = [{ label: 'סגור' }], wide = false)
     <div class="flex flex-wrap gap-2 p-4 border-t bg-slate-50 rounded-b-2xl">${buttons.map((b, i) => `<button data-mbtn="${i}" class="btn ${b.cls || 'btn-light'}">${b.label}</button>`).join('')}</div></div>`;
   const close = () => el.remove();
   el.addEventListener('click', e => {
-    if (e.target === el || e.target.closest('.close-x')) return close();
+    if ((e.target === el && !sticky) || e.target.closest('.close-x')) return close();
     const bb = e.target.closest('[data-mbtn]');
     if (bb) { const b = buttons[+bb.dataset.mbtn]; let r; if (b.action) r = b.action(el); if (r !== false) close(); }
   });
@@ -632,7 +632,7 @@ function sheetView(b) {
         <select id="sh-frole" class="inp !w-auto"><option value="">כל התפקידים</option>${ROLES.map(s => `<option ${ui.fRole === s ? 'selected' : ''} value="${esc(s)}">${esc(s)}</option>`).join('')}</select>
         ${can('add') ? `<button data-action="add-row" data-bid="${b.id}" class="btn btn-primary">+ הוסף שורה</button>` : ''}
         ${del ? `<button data-action="delete-selected" class="btn btn-danger">🗑 מחק נבחרים</button>` : ''}
-        ${can('edit') && me.role !== 'brigade' ? `<button data-action="form-link" data-bid="${b.id}" class="btn ${getFormLink(b.id) ? 'btn-primary' : 'btn-light'}">🔗 קישור לטופס${getFormLink(b.id) ? ' ✓' : ''}</button>` : ''}
+        ${can('edit') && me.role !== 'brigade' ? `<button data-action="form-link" data-bid="${b.id}" class="btn ${getFormLink(b.id) || getFormLink(b.id, 'summary') ? 'btn-primary' : 'btn-light'}">🔗 קישורים לטפסים${[getFormLink(b.id), getFormLink(b.id, 'summary')].filter(Boolean).length ? ' (' + [getFormLink(b.id), getFormLink(b.id, 'summary')].filter(Boolean).length + ')' : ''}</button>` : ''}
         ${can('import') && me.role !== 'brigade' ? `<label class="btn btn-dark cursor-pointer">📤 העלאת טבלה<input type="file" id="sheet-file" data-bid="${b.id}" accept=".csv,.tsv,.txt,.xlsx,.xls" class="hidden"></label>` : ''}
         ${can('export') || me.role === 'brigade' ? `<button data-action="brig-xlsx" data-bid="${b.id}" class="btn btn-light">📊 אקסל</button><button data-action="brig-pdf" data-bid="${b.id}" class="btn btn-light">📄 PDF</button>` : ''}
         <span id="sh-count" class="text-xs text-slate-500 mr-auto"></span>
@@ -651,6 +651,7 @@ function sheetView(b) {
           <tbody id="sheet-body" data-bid="${b.id}"></tbody>
         </table>
       </div>
+      ${summariesSection(b)}
       <div class="text-[11px] text-slate-400 mt-2">טיפ: עריכה ישירה בתאים · Enter עובר לשורה הבאה · לחיצה על כותרת עמודה ממיינת · כל שינוי נשמר אוטומטית</div>
     </div>`;
 }
@@ -1397,6 +1398,9 @@ function reportHtml(scope, bid) { // גרסת הדפסה
 }
 // יצירת PDF: כל עמוד A4 נבנה ונמדד בנפרד בתוך iframe (מסמך LTR נקי) ומצולם — עברית תקינה וללא חיתוך שורות
 async function buildPdf(scope, bid) {
+  return renderPdf(reportHeadHtml(scope, bid), reportSections(scope, bid), `${curT().name}_${scope === 'brigade' ? (getBrigade(bid)?.name || '') + '_' : scope === 'full' ? 'מלא_' : ''}${ymd()}.pdf`);
+}
+async function renderPdf(headHtml, secs, filename) {
   if (typeof html2canvas === 'undefined' || !window.jspdf) { toast('ספריות ה-PDF לא נטענו — השתמש ב"הדפסה"', 'err'); return; }
   const W = 794, H = 1123, PT = 34, PB = 50, LIMIT = H - PT - PB;
   const f = document.createElement('iframe');
@@ -1417,8 +1421,8 @@ async function buildPdf(scope, bid) {
     const fits = () => inner.offsetHeight <= LIMIT;
     const add = html => { inner.insertAdjacentHTML('beforeend', html); return inner.lastElementChild; };
     const addTable = thead => add(`<table><thead>${thead}</thead><tbody></tbody></table>`).querySelector('tbody');
-    newPage(); add(reportHeadHtml(scope, bid));
-    for (const s of reportSections(scope, bid)) {
+    newPage(); add(headHtml);
+    for (const s of secs) {
       if (s.newPage) newPage();
       const headEl = add(`<div>${s.head}</div>`);
       if (!fits()) { headEl.remove(); newPage(); add(`<div>${s.head}</div>`); }
@@ -1441,7 +1445,7 @@ async function buildPdf(scope, bid) {
       if (i) pdf.addPage();
       pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
     }
-    const ok = await downloadFile(`${curT().name}_${scope === 'brigade' ? (getBrigade(bid)?.name || '') + '_' : scope === 'full' ? 'מלא_' : ''}${ymd()}.pdf`, pdf.output('blob'), 'application/pdf');
+    const ok = await downloadFile(filename, pdf.output('blob'), 'application/pdf');
     if (ok) toast(`קובץ ה-PDF נוצר ✓ (${pages.length} עמודים)`);
   } catch (e) { toast('שגיאה ביצירת PDF: ' + e.message, 'err'); }
   finally { f.remove(); }
@@ -1493,7 +1497,7 @@ const actions = {
 };
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-action]'); if (!a) return;
-  const fn = actions[a.dataset.action]; if (fn) { e.preventDefault(); fn(a, e); }
+  const k = a.dataset.action; const fn = actions[k] || linkActions[k] || summaryActions[k]; if (fn) { e.preventDefault(); fn(a, e); }
 });
 document.addEventListener('submit', e => {
   e.preventDefault();
@@ -1504,6 +1508,7 @@ document.addEventListener('submit', e => {
   else if (fid === 'forced-pw-form') forcedPw(e.target);
   else if (fid === 'pf-pin-form') publicPinSubmit(e.target);
   else if (fid === 'pf-form') publicFormSubmit(e.target);
+  else if (fid === 'sum-form') summarySubmit(e.target);
 });
 document.addEventListener('change', e => {
   const el = e.target;
@@ -1519,7 +1524,11 @@ document.addEventListener('change', e => {
   if (el.dataset.impmap) { ui.imp.mapping[el.dataset.impmap] = el.value; if (el.dataset.impmap === 'brigade' && !el.value && ui.imp.assign === 'column') ui.imp.assign = 'fixed'; return renderImportStage(); }
   if (el.dataset.imp) { ui.imp[el.dataset.imp] = el.type === 'checkbox' ? el.checked : el.value; return renderImportStage(); }
 });
-document.addEventListener('input', e => { if (e.target.id === 'sh-search') { ui.search = e.target.value; refreshTable(); } });
+document.addEventListener('input', e => {
+  if (e.target.id === 'sh-search') { ui.search = e.target.value; refreshTable(); }
+  if (e.target.closest && e.target.closest('#sum-rows') && e.target.dataset.p === 'name') sumRecount();
+  if (e.target.name === 'count' && e.target.closest('#sum-form')) e.target.dataset.manual = '1';
+});
 document.addEventListener('keydown', e => {
   const el = e.target;
   if (e.key === 'Enter' && el.matches('#sheet-body input[data-field]')) {
@@ -1529,47 +1538,192 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Escape') $('#modal-root')?.lastElementChild?.remove();
 });
+// ===================== סיכומי הכשרה =====================
+const SUM_RES = { added: ['נוסף', 'bg-green-100 text-green-800'], updated: ['סטטוס עודכן', 'bg-sky-100 text-sky-800'], same: ['ללא שינוי', 'bg-slate-100 text-slate-600'], skipped: ['דולג', 'bg-amber-100 text-amber-800'] };
+const summariesOf = (bid, tid = ui.training) => (DB.summaries || []).filter(x => x.brigadeId === bid && x.trainingId === tid);
+function summariesSection(b) {
+  const list = summariesOf(b.id);
+  const cards = list.map(x => {
+    const cnt = {}; (x.participants || []).forEach(pp => { cnt[pp.result] = (cnt[pp.result] || 0) + 1; });
+    return `<details class="rounded-xl border bg-white p-3">
+      <summary class="cursor-pointer flex flex-wrap items-center gap-2"><b>📅 ${fmtDate(x.date)}</b><span class="text-sm text-slate-600">מדריכים: ${esc(x.instructors)}</span>
+        <span class="chip bg-slate-100">${x.count} חניכים</span>${Object.entries(cnt).map(([k, v]) => `<span class="chip ${SUM_RES[k]?.[1] || ''}">${SUM_RES[k]?.[0] || k} ${v}</span>`).join('')}</summary>
+      <div class="mt-3 text-sm space-y-3">
+        <div><div class="lbl">משתתפים (${(x.participants || []).length})</div><div class="flex flex-wrap gap-1">${(x.participants || []).map(pp => `<span class="chip bg-slate-50 border">${esc(pp.settlement ? pp.settlement + ' · ' : '')}${esc(pp.name)}${pp.status ? ' · ' + esc(pp.status) : ''}</span>`).join('') || '—'}</div></div>
+        <div class="grid sm:grid-cols-2 gap-3"><div class="rounded-lg bg-amber-50 p-2"><div class="lbl">🔧 לקחים לשיפור</div><div class="whitespace-pre-wrap">${esc(x.improve) || '—'}</div></div>
+          <div class="rounded-lg bg-green-50 p-2"><div class="lbl">✅ לקחים לשימור</div><div class="whitespace-pre-wrap">${esc(x.preserve) || '—'}</div></div></div>
+        <div class="flex flex-wrap gap-2 items-center"><span class="text-xs text-slate-400">נשמר ע"י ${esc(x.createdBy)} · ${fmtDateTime(x.createdAt)}</span>
+          <button data-action="sum-pdf" data-id="${x.id}" class="btn btn-light btn-sm mr-auto">📄 PDF</button>
+          ${can('delete') ? `<button data-action="sum-delete" data-id="${x.id}" class="btn btn-danger btn-sm">🗑</button>` : ''}</div>
+      </div></details>`;
+  }).join('');
+  return `<div class="mt-4 rounded-xl bg-slate-50 border p-3">
+    <div class="flex flex-wrap items-center gap-2 mb-2"><h3 class="font-black text-lg">📝 סיכומי הכשרה <span class="text-sm font-normal text-slate-500">(${list.length})</span></h3>
+      ${can('edit') ? `<button data-action="sum-new" data-bid="${b.id}" class="btn btn-primary btn-sm mr-auto">+ סיכום הכשרה חדש</button>` : ''}</div>
+    <div class="space-y-2">${cards || '<div class="text-sm text-slate-400 p-2">עדיין אין סיכומים לחטיבה הזו בהכשרה הזו.</div>'}</div></div>`;
+}
+function sumRowHtml(pp = {}) {
+  return `<div class="sum-row grid grid-cols-12 gap-1.5 items-center rounded-lg border bg-white p-1.5">
+    <input data-p="settlement" class="inp col-span-6 sm:col-span-3 !py-1.5 !text-sm" placeholder="יישוב" list="sum-set" value="${esc(pp.settlement || '')}">
+    <input data-p="name" class="inp col-span-6 sm:col-span-4 !py-1.5 !text-sm" placeholder="שם ושם משפחה *" value="${esc(pp.name || '')}">
+    <input data-p="tz" class="inp col-span-4 sm:col-span-2 !py-1.5 !text-sm ltr" placeholder="מ״א" inputmode="numeric" value="${esc(pp.tz || '')}">
+    <select data-p="status" class="inp col-span-7 sm:col-span-2 !py-1.5 !text-xs"><option value="">השתתף (ללא שינוי)</option>${STATUSES.map(x => `<option ${pp.status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    <button type="button" data-action="sum-del-row" class="col-span-1 text-red-500 font-bold text-lg" title="הסר">✕</button></div>`;
+}
+function summaryFormHtml(settlements = []) {
+  return `<form id="sum-form" class="space-y-3">
+    <div class="grid grid-cols-2 gap-3">
+      <div><label class="lbl">תאריך ההכשרה *</label><input name="date" type="date" class="inp" value="${today()}" required></div>
+      <div><label class="lbl">מספר חניכים</label><input name="count" type="number" min="0" inputmode="numeric" class="inp" value="0"><div class="text-[11px] text-slate-400">מתעדכן לבד לפי הרשימה</div></div></div>
+    <div><label class="lbl">מדריכים *</label><input name="instructors" class="inp" placeholder="שמות המדריכים" required></div>
+    <div><div class="flex items-center gap-2 mb-1"><span class="lbl !mb-0">פירוט החניכים</span>
+      <button type="button" data-action="sum-add-row" class="btn btn-light btn-sm mr-auto">+ הוסף חניך</button>
+      <button type="button" data-action="sum-paste-toggle" class="btn btn-light btn-sm">📋 הדבק רשימה</button></div>
+      <div id="sum-paste" class="hidden mb-2 rounded-lg bg-sky-50 border border-sky-200 p-2"><div class="text-xs text-slate-600 mb-1">שורה לכל חניך: <b>שם</b> — או: <b>יישוב, שם, מ"א</b> (אפשר להדביק עמודות מאקסל)</div>
+        <textarea id="sum-paste-text" rows="4" class="inp text-sm"></textarea><button type="button" data-action="sum-paste-apply" class="btn btn-dark btn-sm mt-1">הוסף לרשימה</button></div>
+      <datalist id="sum-set">${settlements.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <div id="sum-rows" class="space-y-1.5">${sumRowHtml()}${sumRowHtml()}${sumRowHtml()}</div>
+      <div class="text-[11px] text-slate-500 mt-1">"השתתף (ללא שינוי)": חדש ייכנס כ"בתהליך", מי שכבר רשום לא ישתנה. בוחרים סטטוס רק כשרוצים לשנות.</div></div>
+    <div><label class="lbl">🔧 לקחים לשיפור</label><textarea name="improve" rows="3" class="inp"></textarea></div>
+    <div><label class="lbl">✅ לקחים לשימור</label><textarea name="preserve" rows="3" class="inp"></textarea></div>
+    <div id="sum-msg" class="text-sm font-semibold hidden"></div>
+    <button id="sum-submit" class="btn btn-primary w-full justify-center !py-3 text-base">💾 שמור סיכום הכשרה</button></form>`;
+}
+function sumRecount() {
+  const f = $('#sum-form'); if (!f) return; const c = f.querySelector('[name=count]');
+  if (c.dataset.manual) return;
+  c.value = $$('#sum-rows [data-p=name]').filter(i => i.value.trim()).length;
+}
+function collectSummary(form) {
+  const fd = Object.fromEntries(new FormData(form));
+  const participants = $$('#sum-rows .sum-row').map(r => { const o = {}; r.querySelectorAll('[data-p]').forEach(i => o[i.dataset.p] = i.value.trim()); return o; }).filter(o => o.name || o.tz);
+  return { date: fd.date, instructors: String(fd.instructors || '').trim(), count: fd.count, improve: fd.improve, preserve: fd.preserve, participants };
+}
+function sumValidate(p) {
+  if (!p.date) return 'יש לבחור תאריך';
+  if (!p.instructors) return 'יש למלא מדריכים';
+  if (p.participants.some(x => !x.name)) return 'יש שורה עם מ"א בלי שם — השלם את השם';
+  return '';
+}
+function sumShow(t, ok) { const m = $('#sum-msg'); if (!m) return toast(t, ok ? 'ok' : 'err'); m.textContent = t; m.className = 'text-sm font-semibold ' + (ok ? 'text-green-700' : 'text-red-600'); }
+const sumReport = r => `נשמר ✓ — נוספו ${r.added}, סטטוס עודכן ל-${r.updated}, ללא שינוי ${r.same}${r.skipped ? `, דולגו ${r.skipped}` : ''}`;
+let SUM_BID = null;
+function openSummaryModal(bid) {
+  SUM_BID = bid; const b = getBrigade(bid);
+  const sets = [...new Set(DB.trainees.filter(t => t.brigadeId === bid).map(t => t.settlement).filter(Boolean))];
+  openModal(`סיכום הכשרה — ${b.name}`, `<div class="text-xs font-semibold text-emerald-700 mb-2">${esc(curT().name)}</div>${summaryFormHtml(sets)}`, [{ label: 'ביטול' }], true, true);
+}
+async function summarySubmit(form) {
+  const p = collectSummary(form); const err = sumValidate(p); if (err) return sumShow(err);
+  const btn = form.querySelector('#sum-submit'); btn.disabled = true; btn.textContent = 'שומר...';
+  try {
+    if (FORM_LINK) {
+      const r = await api('app_summary_submit', { p_link: FORM_LINK, p_pin: FORM_INFO.pin, p });
+      if (r.error) { if (['bad_pin', 'bad_link', 'locked'].includes(r.error)) return publicPinView(FORM_ERR[r.error]); btn.disabled = false; btn.textContent = '💾 שמור סיכום הכשרה'; return sumShow(FORM_ERR[r.error] || r.error); }
+      $('#app').innerHTML = publicShell(`<div class="card p-6 text-center"><div class="text-4xl mb-2">✅</div><h2 class="text-xl font-black mb-1">סיכום ההכשרה נשמר</h2>
+        <p class="text-sm text-slate-600 mb-4">${esc(sumReport(r))}</p><button onclick="publicFormView()" class="btn btn-primary">סיכום נוסף</button></div>`);
+    } else {
+      const r = await mutate('app_summary_save', { p_training: ui.training, p_brigade: SUM_BID, p });
+      if (r.error) { btn.disabled = false; btn.textContent = '💾 שמור סיכום הכשרה'; return sumShow(FORM_ERR[r.error] || r.error); }
+      $('#modal-root').lastElementChild?.remove(); await reloadAndRender(); toast(sumReport(r));
+    }
+  } catch (e) { btn.disabled = false; btn.textContent = '💾 שמור סיכום הכשרה'; sumShow(e.message); }
+}
+function sumPasteApply() {
+  const lines = ($('#sum-paste-text')?.value || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const rows = $('#sum-rows');
+  $$('#sum-rows .sum-row').forEach(r => { if (![...r.querySelectorAll('input')].some(i => i.value.trim())) r.remove(); });
+  for (const l of lines) {
+    const parts = l.split(/\t|,|;/).map(x => x.trim()).filter(Boolean);
+    const tz = parts.find(x => /^\d{5,10}$/.test(x)) || '';
+    const words = parts.filter(x => x !== tz);
+    const pp = words.length >= 2 ? { settlement: words[0], name: words[1], tz } : { name: words[0] || '', tz };
+    if (pp.name) rows.insertAdjacentHTML('beforeend', sumRowHtml(pp));
+  }
+  $('#sum-paste-text').value = ''; $('#sum-paste').classList.add('hidden'); sumRecount();
+  toast(`נוספו ${lines.length} שורות`);
+}
+async function summaryPdf(id) {
+  const x = (DB.summaries || []).find(y => y.id === id); if (!x) return;
+  const b = getBrigade(x.brigadeId), t = getTraining(x.trainingId);
+  const head = `<div class="rep-head"><div><div class="rep-title">סיכום הכשרה</div><div class="rep-sub">${esc(b?.name || '')} · ${esc(t?.name || '')}</div></div>
+    <div class="rep-meta">תאריך ההכשרה: <b>${fmtDate(x.date)}</b><br>הופק: ${new Date().toLocaleString('he-IL')}</div></div>`;
+  const info = `<div class="kpis"><div class="kpi"><span>תאריך</span><b style="font-size:15px">${fmtDate(x.date)}</b></div><div class="kpi"><span>מספר חניכים</span><b>${x.count}</b></div><div class="kpi" style="flex:2"><span>מדריכים</span><b style="font-size:14px">${esc(x.instructors)}</b></div></div>
+    <h3>🔧 לקחים לשיפור</h3><div style="white-space:pre-wrap;font-size:12px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;margin-bottom:8px">${esc(x.improve) || '—'}</div>
+    <h3>✅ לקחים לשימור</h3><div style="white-space:pre-wrap;font-size:12px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;margin-bottom:8px">${esc(x.preserve) || '—'}</div>
+    <h2>פירוט החניכים</h2>`;
+  const rows = (x.participants || []).map((pp, i) => `<tr><td>${i + 1}</td><td>${esc(pp.settlement)}</td><td>${esc(pp.name)}</td><td>${esc(pp.tz)}</td><td>${esc(pp.status)}</td><td>${SUM_RES[pp.result]?.[0] || ''}</td></tr>`);
+  await renderPdf(head, [{ newPage: false, head: info, cont: '<h2>פירוט החניכים (המשך)</h2>', thead: '<tr><th>#</th><th>יישוב</th><th>שם ושם משפחה</th><th>מ"א</th><th>סטטוס</th><th>במערכת</th></tr>', rows, empty: 6 }],
+    `סיכום_הכשרה_${b?.name || ''}_${x.date}.pdf`);
+}
+const summaryActions = {
+  'sum-new': el => openSummaryModal(el.dataset.bid),
+  'sum-add-row': () => { $('#sum-rows').insertAdjacentHTML('beforeend', sumRowHtml()); const r = $$('#sum-rows .sum-row').pop(); r.querySelector('[data-p=name]').focus(); },
+  'sum-del-row': el => { el.closest('.sum-row').remove(); sumRecount(); },
+  'sum-paste-toggle': () => { $('#sum-paste').classList.toggle('hidden'); $('#sum-paste-text')?.focus(); },
+  'sum-paste-apply': sumPasteApply,
+  'sum-pdf': el => summaryPdf(el.dataset.id),
+  'sum-delete': el => confirmBox('למחוק את סיכום ההכשרה? (החניכים שנכנסו לרשימה לא יימחקו)', () => { mutate('app_delete_summary', { p_id: el.dataset.id }).then(async () => { await reloadAndRender(); toast('הסיכום נמחק'); }).catch(fail); }, 'מחק')
+};
+function publicSummaryView() {
+  const I = FORM_INFO;
+  $('#app').innerHTML = `<div class="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900 p-3 sm:p-6"><div class="max-w-2xl mx-auto card p-4 sm:p-5">
+    <div class="text-xs font-semibold text-emerald-700">${esc(I.training)}</div><h1 class="text-2xl font-black">סיכום הכשרה — ${esc(I.brigade)}</h1>
+    <p class="text-sm text-slate-500 mb-4">החניכים ברשימה נכנסים למערכת. מי שכבר רשום — רק הסטטוס שלו משתנה, אם בחרת סטטוס.</p>
+    ${summaryFormHtml(I.settlements || [])}</div><p class="text-center text-xs text-slate-400 mt-3">מערכת מעקב הכשרות והסמכות</p></div>`;
+}
+
 // ===================== קישור לטופס מילוי (בלי התחברות, מוגן בקוד) =====================
 let FORM_LINK = null, FORM_INFO = null, FORM_SENT = [];
-const getFormLink = (bid, tid = ui.training) => DB.formLinks.find(f => f.brigadeId === bid && f.trainingId === tid);
+const getFormLink = (bid, kind = 'entry', tid = ui.training) => DB.formLinks.find(f => f.brigadeId === bid && f.trainingId === tid && (f.kind || 'entry') === kind);
 const formUrl = token => `${location.origin}${location.pathname}#form=${token}`;
 const randomPin = () => String(Math.floor(1000 + Math.random() * 9000));
+const KIND_LABEL = { entry: 'טופס הזנת חניכים', summary: 'טופס סיכום הכשרה' };
 function formMessage(L) {
   const b = getBrigade(L.brigadeId), t = getTraining(L.trainingId);
-  return `טופס עדכון הכשרות — ${b?.name || ''} (${t?.name || ''})\nקישור: ${formUrl(L.token)}\nקוד כניסה: ${L.pin}`;
+  return `${KIND_LABEL[L.kind || 'entry']} — ${b?.name || ''} (${t?.name || ''})\nקישור: ${formUrl(L.token)}\nקוד כניסה: ${L.pin}`;
+}
+function linkBlock(bid, kind) {
+  const L = getFormLink(bid, kind);
+  const desc = kind === 'entry' ? 'ממלאים שם, יישוב, מ"א וסטטוס — אדם אחד בכל פעם.' : 'מדריך ממלא סיכום אימון: תאריך, מדריכים, רשימת משתתפים ולקחים. המשתתפים נכנסים לרשימה.';
+  if (!L) return `<div class="rounded-xl border p-3"><div class="font-bold">${kind === 'entry' ? '👤' : '📝'} ${KIND_LABEL[kind]}</div><p class="text-xs text-slate-500 my-1">${desc}</p>
+    <div class="flex flex-wrap gap-2 items-end mt-2"><div><label class="lbl">קוד כניסה</label><input id="fl-pin-${kind}" class="inp ltr !w-28 text-center font-bold tracking-widest" value="${randomPin()}"></div>
+    <button data-action="fl-create" data-bid="${bid}" data-kind="${kind}" class="btn btn-primary">🔗 צור קישור</button></div></div>`;
+  return `<div class="rounded-xl border border-emerald-300 bg-emerald-50 p-3"><div class="font-bold">${kind === 'entry' ? '👤' : '📝'} ${KIND_LABEL[kind]} <span class="chip bg-emerald-600 text-white">פעיל</span></div>
+    <p class="text-xs text-slate-500 my-1">${desc}</p>
+    <div class="ltr text-xs break-all bg-white rounded-lg border p-2 mt-1">${esc(formUrl(L.token))}</div>
+    <div class="flex items-center gap-2 mt-2"><span class="lbl !mb-0">קוד:</span><span class="text-xl font-black tracking-widest ltr">${esc(L.pin)}</span><span class="text-xs text-slate-500 mr-auto">שליחות: ${L.submissions || 0}</span></div>
+    <div class="flex flex-wrap gap-1.5 mt-2">
+      <button data-action="fl-copy" data-bid="${bid}" data-kind="${kind}" class="btn btn-primary btn-sm">📋 העתק הודעה</button>
+      <button data-action="fl-wa" data-bid="${bid}" data-kind="${kind}" class="btn btn-dark btn-sm">💬 וואטסאפ</button>
+      <button data-action="fl-regen" data-bid="${bid}" data-kind="${kind}" class="btn btn-light btn-sm">🔄 קישור חדש</button>
+      <button data-action="fl-cancel" data-bid="${bid}" data-kind="${kind}" class="btn btn-danger btn-sm">⛔ בטל</button></div></div>`;
 }
 function formLinkModal(bid) {
-  const b = getBrigade(bid), t = curT(), L = getFormLink(bid);
-  if (!b || !t) return;
-  if (!L) {
-    openModal('קישור לטופס מילוי', `<div class="space-y-3 text-sm leading-6">
-      <p>ייווצר קישור לטופס עבור <b>${esc(b.name)}</b> בהכשרה <b>${esc(t.name)}</b>. מי שמקבל את הקישור והקוד ממלא בטלפון — בלי משתמש וסיסמה — והנתונים נכנסים ישר למערכת.</p>
-      <ul class="list-disc pr-5 text-slate-600"><li>אדם חדש — מתווסף.</li><li>אדם קיים (לפי מ"א, או לפי שם כשאין מ"א) — מתעדכן רק הסטטוס שלו.</li><li>מהקישור אי אפשר לראות נתונים של אחרים או למחוק.</li></ul>
-      <div><label class="lbl">קוד כניסה לטופס (4-12 ספרות/אותיות)</label><input id="fl-pin" class="inp ltr text-lg font-bold tracking-widest" value="${randomPin()}"></div></div>`,
-      [{ label: '🔗 צור קישור', cls: 'btn-primary', action: m => { createFormLink(bid, m.querySelector('#fl-pin').value.trim()); } }, { label: 'ביטול' }]);
-    return;
-  }
-  const msg = formMessage(L);
-  openModal('קישור לטופס מילוי', `<div class="space-y-3 text-sm">
-    <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
-      <div class="text-xs text-slate-500">${esc(b.name)} · ${esc(t.name)}</div>
-      <div class="mt-2"><span class="lbl !inline">קישור:</span><div class="ltr text-xs break-all bg-white rounded-lg border p-2 mt-1">${esc(formUrl(L.token))}</div></div>
-      <div class="mt-2 flex items-center gap-2"><span class="lbl !mb-0">קוד כניסה:</span><span class="text-2xl font-black tracking-widest ltr">${esc(L.pin)}</span></div>
-      <div class="text-xs text-slate-500 mt-2">שליחות דרך הקישור עד עכשיו: <b>${L.submissions || 0}</b></div></div>
-    <p class="text-xs text-slate-500 leading-5">💡 שלח את ההודעה רק לנציגי החטיבה. אם הקישור דלף — צור קישור חדש, והישן יפסיק לעבוד מיד.</p></div>`,
-    [{ label: '📋 העתק הודעה', cls: 'btn-primary', action: () => { navigator.clipboard?.writeText(msg).then(() => toast('ההודעה הועתקה ✓ — הדבק בוואטסאפ'), () => toast('ההעתקה נחסמה — העתק ידנית', 'err')); return false; } },
-     { label: '💬 וואטסאפ', cls: 'btn-dark', action: () => { window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); return false; } },
-     { label: '🔄 קישור חדש', action: () => { setTimeout(() => promptBox('קישור חדש', 'קוד כניסה חדש (הקישור הקודם יבוטל)', v => { createFormLink(bid, v.trim()); }, { value: randomPin() }), 50); } },
-     { label: '⛔ בטל קישור', cls: 'btn-danger', action: () => { setTimeout(() => confirmBox('לבטל את הקישור? מי שיש לו אותו לא יוכל יותר למלא.', () => { mutate('app_delete_form_link', { p_id: L.id }).then(async () => { await reloadAndRender(); toast('הקישור בוטל'); }).catch(fail); }, 'בטל קישור'), 50); } }], true);
+  const b = getBrigade(bid), t = curT(); if (!b || !t) return;
+  $('#links-modal')?.remove();
+  const el = openModal('קישורים לטפסים', `<div class="space-y-3 text-sm">
+    <div class="text-xs text-slate-500">${esc(b.name)} · <b>${esc(t.name)}</b> — מי שמקבל קישור + קוד ממלא בטלפון, בלי משתמש וסיסמה. מהקישור אי אפשר לראות נתונים או למחוק.</div>
+    ${linkBlock(bid, 'entry')}${linkBlock(bid, 'summary')}
+    <p class="text-xs text-slate-500 leading-5">💡 אדם שכבר רשום — רק הסטטוס שלו משתנה (אם השתנה). אם קישור דלף — "קישור חדש", והישן מפסיק לעבוד מיד.</p></div>`, [{ label: 'סגור' }], true);
+  el.id = 'links-modal';
 }
-async function createFormLink(bid, pin) {
+async function createFormLink(bid, pin, kind) {
   if (!/^[0-9A-Za-z]{4,12}$/.test(pin)) { toast(ERR_TEXT.bad_pin_format, 'err'); return; }
   try {
-    const L = await mutate('app_create_form_link', { p_training: ui.training, p_brigade: bid, p_pin: pin });
-    DB.formLinks = DB.formLinks.filter(f => !(f.brigadeId === bid && f.trainingId === ui.training)); DB.formLinks.push(L);
+    const L = await mutate('app_create_form_link', { p_training: ui.training, p_brigade: bid, p_pin: pin, p_kind: kind });
+    DB.formLinks = DB.formLinks.filter(f => !(f.brigadeId === bid && f.trainingId === ui.training && (f.kind || 'entry') === kind)); DB.formLinks.push(L);
     softRender(); formLinkModal(bid); toast('הקישור נוצר ✓');
   } catch (e) { fail(e); }
 }
+const linkActions = {
+  'fl-create': el => createFormLink(el.dataset.bid, ($('#fl-pin-' + el.dataset.kind)?.value || '').trim(), el.dataset.kind),
+  'fl-copy': el => { const L = getFormLink(el.dataset.bid, el.dataset.kind); navigator.clipboard?.writeText(formMessage(L)).then(() => toast('ההודעה הועתקה ✓ — הדבק בוואטסאפ'), () => toast('ההעתקה נחסמה — העתק ידנית', 'err')); },
+  'fl-wa': el => { const L = getFormLink(el.dataset.bid, el.dataset.kind); window.open('https://wa.me/?text=' + encodeURIComponent(formMessage(L)), '_blank'); },
+  'fl-regen': el => { const { bid, kind } = el.dataset; promptBox('קישור חדש', 'קוד כניסה חדש (הקישור הקודם יבוטל)', v => { createFormLink(bid, v.trim(), kind); }, { value: randomPin() }); },
+  'fl-cancel': el => { const { bid, kind } = el.dataset; const L = getFormLink(bid, kind);
+    confirmBox(`לבטל את הקישור ל${KIND_LABEL[kind]}? מי שיש לו אותו לא יוכל יותר למלא.`, () => { mutate('app_delete_form_link', { p_id: L.id }).then(async () => { await reloadAndRender(); formLinkModal(bid); toast('הקישור בוטל'); }).catch(fail); }, 'בטל קישור'); }
+};
 // ---- הצד של הממלא ----
 const FORM_ERR = { bad_pin: 'קוד שגוי', locked: 'יותר מדי ניסיונות שגויים — נסה שוב בעוד 15 דקות', bad_link: 'הקישור אינו פעיל — פנה למי ששלח לך אותו',
   no_name: 'יש למלא שם ושם משפחה', bad_status: 'יש לבחור סטטוס', other_brigade: 'מ"א זה רשום בחטיבה אחרת — פנה למנהל המערכת' };
@@ -1584,7 +1738,7 @@ async function publicFormStart() {
 }
 function publicPinView(err = '') {
   $('#app').innerHTML = publicShell(`<div class="text-center text-white mb-5"><div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-500 grid place-items-center text-2xl font-black mb-3">✓</div>
-    <h1 class="text-xl font-extrabold">טופס עדכון הכשרות</h1><p class="text-slate-300 text-sm mt-1">הזן את קוד הכניסה שקיבלת יחד עם הקישור</p></div>
+    <h1 class="text-xl font-extrabold">טופס הכשרות</h1><p class="text-slate-300 text-sm mt-1">הזן את קוד הכניסה שקיבלת יחד עם הקישור</p></div>
     <form id="pf-pin-form" class="card p-6 space-y-4"><div><label class="lbl">קוד כניסה</label><input name="pin" class="inp ltr text-center text-2xl font-bold tracking-widest" inputmode="numeric" autocomplete="off"></div>
     ${err ? `<div class="text-sm text-red-600 font-semibold">${esc(err)}</div>` : ''}<button class="btn btn-primary w-full justify-center !py-3 text-base">כניסה לטופס</button></form>`);
   setTimeout(() => $('#pf-pin-form input')?.focus(), 30);
@@ -1604,6 +1758,7 @@ async function publicLoad(pin) {
 }
 function publicFormView(keep = {}) {
   const I = FORM_INFO;
+  if (I.kind === 'summary') return publicSummaryView();
   const sent = FORM_SENT.slice(-8).reverse().map(x => `<li class="flex justify-between gap-2 py-1 border-b last:border-0"><span>${esc(x.name)}</span><span class="chip ${x.result === 'added' ? 'bg-green-100 text-green-800' : x.result === 'updated' ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-600'}">${x.result === 'added' ? 'נוסף' : x.result === 'updated' ? `${esc(x.from)} ← ${esc(x.to)}` : 'ללא שינוי'}</span></li>`).join('');
   $('#app').innerHTML = publicShell(`<div class="card p-5">
     <div class="text-xs font-semibold text-emerald-700">${esc(I.training)}</div><h1 class="text-2xl font-black">${esc(I.brigade)}</h1>
