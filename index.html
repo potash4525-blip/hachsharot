@@ -320,6 +320,14 @@ function can(action) {
     default: return false; // structure / users / backup — מנהל על בלבד
   }
 }
+// ניהול חטיבות: מנהל על, או מנהל עם הרשאת "ניהול חטיבות" בתחום שלו
+function canManageCmd(cmdId) {
+  if (!me) return false; if (me.role === 'super') return true;
+  const p = me.perms || {}; if (me.role !== 'admin' || !p.canManage) return false;
+  return p.scopeType === 'all' || (p.scopeType === 'commands' && (p.scopeIds || []).includes(cmdId));
+}
+const canManageB = b => !!me && (me.role === 'super' || (me.role === 'admin' && !!(me.perms || {}).canManage && brigadeVisible(b)));
+const canDeleteB = b => !!me && (me.role === 'super' || (canManageB(b) && !!(me.perms || {}).canDelete));
 function calcStats(bs, tid = ui.training) {
   const s = { target: 0, cert: 0, inProg: 0, refresh: 0, notCert: 0, total: 0, remaining: 0, pct: 0 };
   for (const b of bs) {
@@ -528,7 +536,7 @@ function dashboardView() {
     </div>`;
   for (const c of DB.commands) {
     const bs = vis.filter(b => b.commandId === c.id);
-    if (!bs.length && !isSuper()) continue;
+    if (!bs.length && !canManageCmd(c.id)) continue;
     html += commandCard(c, bs);
   }
   return html;
@@ -547,10 +555,10 @@ function commandCard(c, bs) {
       <td class="p-2 min-w-[150px]">${progressBar(st.pct)}</td>
       <td class="p-2 whitespace-nowrap text-left">
         <button data-action="open-tab" data-tab="b:${b.id}" class="btn btn-light btn-sm">פתח</button>
-        ${isSuper() ? `<button data-action="rename-brigade" data-id="${b.id}" class="btn btn-light btn-sm" title="שנה שם">✎</button><button data-action="delete-brigade" data-id="${b.id}" class="btn btn-danger btn-sm" title="מחק">🗑</button>` : ''}
+        ${canManageB(b) ? `<button data-action="rename-brigade" data-id="${b.id}" class="btn btn-light btn-sm" title="שנה שם">✎</button>${canDeleteB(b) ? `<button data-action="delete-brigade" data-id="${b.id}" class="btn btn-danger btn-sm" title="מחק">🗑</button>` : ''}` : ''}
       </td></tr>`;
   }).join('');
-  const addRow = isSuper() ? `<div class="flex flex-wrap gap-2 items-center p-3 border-t bg-slate-50 rounded-b-2xl">
+  const addRow = canManageCmd(c.id) ? `<div class="flex flex-wrap gap-2 items-center p-3 border-t bg-slate-50 rounded-b-2xl">
       <input id="nb-name-${c.id}" class="inp !w-auto flex-1 min-w-[160px]" placeholder="שם חטיבה / גזרה / תת-חלוקה חדשה">
       <button data-action="add-brigade" data-cmd="${c.id}" class="btn btn-primary">+ הוסף</button></div>` : '';
   return `<section class="card mb-4 overflow-hidden">
@@ -584,7 +592,7 @@ async function setTarget(bid, v) {
   softRender();
 }
 async function addBrigade(cmdId) {
-  if (!isSuper()) return;
+  if (!canManageCmd(cmdId)) return;
   const name = $('#nb-name-' + cmdId).value.trim();
   if (!name) return toast('יש להזין שם', 'err');
   try { const r = await mutate('app_save_brigade', { p: { commandId: cmdId, name, target: 0 } }); DB.brigades.push(r); toast('החטיבה נוספה לכל ההכשרות ✓ — הזן תקן'); softRender(); }
@@ -1150,7 +1158,7 @@ function permChips(u) {
   if (u.role === 'super') return '<span class="chip bg-emerald-100 text-emerald-800">הכל</span>';
   if (u.role === 'brigade') return '<span class="chip bg-slate-100">הזנה ועדכון</span>';
   const p = u.perms || {};
-  return [['canEdit', 'עריכה'], ['canDelete', 'מחיקה'], ['canImport', 'ייבוא'], ['canExport', 'ייצוא']].map(([k, l]) =>
+  return [['canEdit', 'עריכה'], ['canManage', 'ניהול חטיבות'], ['canDelete', 'מחיקה'], ['canImport', 'ייבוא'], ['canExport', 'ייצוא']].map(([k, l]) =>
     `<span class="chip ${p[k] ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400 line-through'}">${l}</span>`).join(' ');
 }
 function usersView() {
@@ -1190,7 +1198,7 @@ function userForm(u) {
     <div><label class="lbl">${u ? 'סיסמה זמנית חדשה (השאר ריק כדי לא לשנות)' : 'סיסמה זמנית *'}</label><input name="password" class="inp ltr" autocomplete="new-password">
       <p class="text-[11px] text-slate-500 mt-1">בכניסה הראשונה המשתמש יחויב לקבוע סיסמה אישית משלו.</p></div>
     <div><label class="lbl">רמת הרשאה</label><select name="role" id="uf-role" class="inp" ${u && u.id === me.id ? 'disabled' : ''}>
-      ${u?.role === 'super' ? '<option value="super" selected>מנהל על</option>' : ''}
+      <option value="super" ${role === 'super' ? 'selected' : ''}>מנהל על (רמה 1) — הרשאות מלאות</option>
       <option value="admin" ${role === 'admin' ? 'selected' : ''}>מנהל (רמה 2)</option>
       <option value="brigade" ${role === 'brigade' ? 'selected' : ''}>משתמש חטיבה — פורטל הזנה (רמה 3)</option></select></div>
     <div id="uf-admin" class="${role === 'admin' ? '' : 'hidden'} space-y-2 rounded-xl bg-slate-50 p-3">
@@ -1201,7 +1209,7 @@ function userForm(u) {
       <div id="uf-commands" class="${p.scopeType === 'commands' ? '' : 'hidden'}">${DB.commands.map(c => chk('scopeCmd', c.id, p.scopeType === 'commands' && ids.includes(c.id), esc(c.name))).join('')}</div>
       <div id="uf-brigades" class="${p.scopeType === 'brigades' ? '' : 'hidden'} max-h-44 overflow-auto">${DB.commands.map(c => `<div class="text-xs font-bold text-slate-500 mt-1">${esc(c.name)}</div>` + DB.brigades.filter(b => b.commandId === c.id).map(b => chk('scopeBrg', b.id, p.scopeType === 'brigades' && ids.includes(b.id), esc(b.name))).join('')).join('')}</div>
       <div class="lbl !mb-0 pt-1">הרשאות</div>
-      <div class="grid grid-cols-2">${chk('canEdit', '1', p.canEdit, 'עריכה (כולל תקנים)')}${chk('canDelete', '1', p.canDelete, 'מחיקת נתונים')}${chk('canImport', '1', p.canImport, 'ייבוא / סנכרון')}${chk('canExport', '1', p.canExport, 'ייצוא דוחות')}</div>
+      <div class="grid grid-cols-2">${chk('canEdit', '1', p.canEdit, 'עריכה (כולל תקנים)')}${chk('canManage', '1', p.canManage ?? !u, 'ניהול חטיבות (הוספה / שינוי שם)')}${chk('canDelete', '1', p.canDelete, 'מחיקת נתונים')}${chk('canImport', '1', p.canImport, 'ייבוא / סנכרון')}${chk('canExport', '1', p.canExport, 'ייצוא דוחות')}</div>
     </div>
     <div id="uf-brigade" class="${role === 'brigade' ? '' : 'hidden'} rounded-xl bg-amber-50 p-3">
       <label class="lbl">חטיבה משויכת</label><select name="brigadeId" class="inp">${DB.commands.map(c => `<optgroup label="${esc(c.name)}">${DB.brigades.filter(b => b.commandId === c.id).map(b => `<option value="${b.id}" ${u?.brigadeId === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</optgroup>`).join('')}</select>
@@ -1230,7 +1238,7 @@ async function saveUser(form) {
   if (role === 'admin') {
     const scopeType = fd.get('scopeType');
     p.perms = { scopeType, scopeIds: scopeType === 'commands' ? fd.getAll('scopeCmd') : scopeType === 'brigades' ? fd.getAll('scopeBrg') : [],
-      canEdit: !!fd.get('canEdit'), canDelete: !!fd.get('canDelete'), canImport: !!fd.get('canImport'), canExport: !!fd.get('canExport') };
+      canEdit: !!fd.get('canEdit'), canManage: !!fd.get('canManage'), canDelete: !!fd.get('canDelete'), canImport: !!fd.get('canImport'), canExport: !!fd.get('canExport') };
     if (scopeType !== 'all' && !p.perms.scopeIds.length) return toast('בחר לפחות פיקוד/חטיבה אחד', 'err');
   } else if (role === 'brigade') {
     p.brigadeId = fd.get('brigadeId'); if (!p.brigadeId) return toast('בחר חטיבה', 'err');
