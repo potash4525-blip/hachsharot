@@ -633,6 +633,7 @@ function sheetView(b) {
         ${can('add') ? `<button data-action="add-row" data-bid="${b.id}" class="btn btn-primary">+ הוסף שורה</button>` : ''}
         ${del ? `<button data-action="delete-selected" class="btn btn-danger">🗑 מחק נבחרים</button>` : ''}
         ${can('edit') && me.role !== 'brigade' ? `<button data-action="form-link" data-bid="${b.id}" class="btn ${getFormLink(b.id) || getFormLink(b.id, 'summary') ? 'btn-primary' : 'btn-light'}">🔗 קישורים לטפסים${[getFormLink(b.id), getFormLink(b.id, 'summary')].filter(Boolean).length ? ' (' + [getFormLink(b.id), getFormLink(b.id, 'summary')].filter(Boolean).length + ')' : ''}</button>` : ''}
+        ${can('import') && me.role !== 'brigade' ? `<label class="btn btn-dark cursor-pointer">📷 מתמונה<input type="file" accept="image/*" class="hidden ocr-file" data-mode="list" data-bid="${b.id}"></label>` : ''}
         ${can('import') && me.role !== 'brigade' ? `<label class="btn btn-dark cursor-pointer">📤 העלאת טבלה<input type="file" id="sheet-file" data-bid="${b.id}" accept=".csv,.tsv,.txt,.xlsx,.xls" class="hidden"></label>` : ''}
         ${can('export') || me.role === 'brigade' ? `<button data-action="brig-xlsx" data-bid="${b.id}" class="btn btn-light">📊 אקסל</button><button data-action="brig-pdf" data-bid="${b.id}" class="btn btn-light">📄 PDF</button>` : ''}
         <span id="sh-count" class="text-xs text-slate-500 mr-auto"></span>
@@ -788,6 +789,8 @@ function portalView() {
       <h3 class="font-black text-lg mb-1">📤 העלאת קובץ אקסל / CSV</h3>
       <div class="mb-3">${uploadHelpHtml()}</div>
       <input type="file" id="imp-file" accept=".csv,.tsv,.txt,.xlsx,.xls" class="inp">
+      <label class="btn btn-dark cursor-pointer mt-2">📷 צילום / תמונה של רשימה<input type="file" accept="image/*" class="hidden ocr-file" data-mode="list" data-bid="${b.id}"></label>
+      <div class="text-[11px] text-slate-500 mt-1">יש רשימה על מסך או על דף? צלמו אותה — המערכת תזהה את השמות, ותוכלו לבדוק ולתקן לפני השמירה.</div>
       <details class="mt-2"><summary class="text-xs font-semibold cursor-pointer text-slate-600">או: העתק-הדבק טבלה מגוגל שיטס / אקסל</summary>
         <textarea id="imp-paste" rows="4" class="inp mt-2 text-xs" placeholder="כולל שורת כותרות"></textarea>
         <button data-action="imp-paste" class="btn btn-dark btn-sm mt-2">עבד טקסט</button></details>
@@ -1519,6 +1522,7 @@ document.addEventListener('change', e => {
   if (el.id === 'chk-all') { $$('.row-check').forEach(c => c.checked = el.checked); return; }
   if (el.id === 'uf-role' || el.id === 'uf-scope') return toggleUserForm();
   if (el.id === 'imp-file') { handleImportFile(el.files[0]); el.value = ''; return; }
+  if (el.classList && el.classList.contains('ocr-file')) { const f = el.files[0]; el.value = ''; if (f) ocrStart(f, el.dataset.mode, el.dataset.bid); return; }
   if (el.id === 'sheet-file') { handleImportFile(el.files[0], { brigadeId: el.dataset.bid }); el.value = ''; return; }
   if (el.id === 'backup-file') { backupImport(el.files[0]); el.value = ''; return; }
   if (el.dataset.impmap) { ui.imp.mapping[el.dataset.impmap] = el.value; if (el.dataset.impmap === 'brigade' && !el.value && ui.imp.assign === 'column') ui.imp.assign = 'fixed'; return renderImportStage(); }
@@ -1538,6 +1542,91 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Escape') $('#modal-root')?.lastElementChild?.remove();
 });
+// ===================== זיהוי רשימה מתמונה (AI) =====================
+const OCR_ERR = { no_key: 'שירות הזיהוי עוד לא הוגדר (חסר מפתח AI) — פנה למנהל המערכת', daily_limit: 'הגעתם למכסת הזיהויים היומית — נסו מחר', unauthorized: 'פג תוקף ההתחברות — התחבר מחדש',
+  bad_pin: 'קוד שגוי', bad_link: 'הקישור אינו פעיל', locked: 'יותר מדי ניסיונות — נסה בעוד 15 דקות', ai_error: 'שירות ה-AI החזיר שגיאה — נסו שוב או צלמו ברור יותר', bad_image: 'התמונה גדולה מדי או פגומה', forbidden: 'אין הרשאה' };
+async function imageToB64(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+    const max = 2000, sc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.88).split(',')[1];
+  } finally { URL.revokeObjectURL(url); }
+}
+function busy(on, text = '') {
+  $('#busy-ov')?.remove(); if (!on) return;
+  document.body.insertAdjacentHTML('beforeend', `<div id="busy-ov" class="fixed inset-0 z-[90] bg-slate-900/60 grid place-items-center p-6"><div class="card p-6 text-center max-w-xs">
+    <div class="w-10 h-10 mx-auto border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3"></div><div class="font-bold">${esc(text)}</div></div></div>`);
+}
+async function ocrCall(file) {
+  const image = await imageToB64(file);
+  const body = FORM_LINK ? { image, mime: 'image/jpeg', link: FORM_LINK, pin: FORM_INFO?.pin } : { image, mime: 'image/jpeg', token: TOKEN };
+  let res;
+  try { res = await fetch(`${SUPA_URL}/functions/v1/ocr`, { method: 'POST', headers: { apikey: SUPA_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+  catch (e) { throw new Error('אין חיבור לשירות הזיהוי — ייתכן שהוא עוד לא הותקן'); }
+  if (res.status === 404) throw new Error('שירות הזיהוי עוד לא הותקן בשרת');
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok || !d.ok) throw new Error(OCR_ERR[d.error] || ('שגיאה בזיהוי' + (d.detail ? ': ' + d.detail : '')));
+  return d.rows || [];
+}
+function ocrRowHtml(r = {}, noChangeLabel = 'ללא שינוי') {
+  return `<div class="ocr-row grid grid-cols-12 gap-1.5 items-center rounded-lg border bg-white p-1.5">
+    <input data-p="settlement" class="inp col-span-6 sm:col-span-3 !py-1.5 !text-sm" placeholder="יישוב" value="${esc(r.settlement || '')}">
+    <input data-p="name" class="inp col-span-6 sm:col-span-4 !py-1.5 !text-sm" placeholder="שם ושם משפחה" value="${esc(r.name || '')}">
+    <input data-p="tz" class="inp col-span-4 sm:col-span-2 !py-1.5 !text-sm ltr" placeholder="מ״א" value="${esc(r.tz || '')}">
+    <select data-p="status" class="inp col-span-7 sm:col-span-2 !py-1.5 !text-xs"><option value="">${noChangeLabel}</option>${STATUSES.map(x => `<option ${r.status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    <button type="button" data-action="ocr-del" class="col-span-1 text-red-500 font-bold text-lg">✕</button></div>`;
+}
+let OCR_CONFIRM = null;
+function ocrReview(rows, title, onConfirm) {
+  OCR_CONFIRM = onConfirm;
+  const el = openModal(title, `<div class="text-sm space-y-2">
+    <div class="rounded-lg bg-amber-50 border border-amber-200 p-2 text-xs leading-5">🔍 זוהו <b>${rows.length}</b> שורות. <b>בדקו כל שורה מול התמונה</b> — תקנו שמות, מחקו שורות מיותרות (✕) והוסיפו שחסר. שום דבר לא נשמר עד שתלחצו "אשר ושמור".<br>
+      סטטוס "ללא שינוי": חדש ייכנס כ"בתהליך", מי שכבר רשום לא ישתנה.</div>
+    <div id="ocr-rows" class="space-y-1.5 max-h-[55vh] overflow-auto">${rows.map(r => ocrRowHtml(r)).join('') || '<div class="text-slate-400 p-3">לא זוהו שורות — נסו תמונה ברורה יותר</div>'}</div>
+    <button type="button" data-action="ocr-add" class="btn btn-light btn-sm">+ הוסף שורה</button></div>`,
+    [{ label: '✓ אשר ושמור', cls: 'btn-primary', action: () => { const rs = ocrCollect(); if (!rs.length) { toast('אין שורות לשמירה', 'err'); return false; } if (rs.some(r => !r.name)) { toast('יש שורה בלי שם — השלם או מחק אותה', 'err'); return false; } OCR_CONFIRM(rs); } }, { label: 'ביטול' }], true, true);
+  return el;
+}
+const ocrCollect = () => $$('#ocr-rows .ocr-row').map(r => { const o = {}; r.querySelectorAll('[data-p]').forEach(i => o[i.dataset.p] = i.value.trim()); return o; }).filter(o => o.name || o.tz);
+async function ocrStart(file, mode, bid) {
+  busy(true, '🔍 מזהה את הרשימה מהתמונה... (עד חצי דקה)');
+  let rows;
+  try { rows = await ocrCall(file); } catch (e) { busy(false); return toast(e.message, 'err'); }
+  busy(false);
+  if (mode === 'summary') {
+    if (!rows.length) return toast('לא זוהו שמות בתמונה', 'err');
+    $$('#sum-rows .sum-row').forEach(r => { if (![...r.querySelectorAll('input')].some(i => i.value.trim())) r.remove(); });
+    rows.forEach(r => $('#sum-rows').insertAdjacentHTML('beforeend', sumRowHtml(r)));
+    sumRecount(); toast(`נוספו ${rows.length} שורות מהתמונה — בדקו ותקנו לפני השמירה`);
+    return;
+  }
+  if (mode === 'entry') {
+    ocrReview(rows, `רשימה מתמונה — ${FORM_INFO.brigade}`, async rs => {
+      busy(true, 'שומר...');
+      try {
+        const r = await api('app_form_submit_many', { p_link: FORM_LINK, p_pin: FORM_INFO.pin, p_rows: rs });
+        busy(false); if (r.error) return toast(FORM_ERR[r.error] || r.error, 'err');
+        rs.forEach(x => FORM_SENT.push({ name: x.name, result: 'added' }));
+        publicFormView(); const m = $('#pf-msg'); m.textContent = `✓ נשמר — נוספו ${r.added}, סטטוס עודכן ל-${r.updated}, ללא שינוי ${r.same}${r.skipped ? `, דולגו ${r.skipped}` : ''}`; m.className = 'text-sm font-semibold text-green-700';
+      } catch (e) { busy(false); toast(e.message, 'err'); }
+    });
+    return;
+  }
+  // mode === 'list' (דף חטיבה / פורטל)
+  const b = getBrigade(bid);
+  ocrReview(rows, `רשימה מתמונה — ${b?.name || ''} · ${curT()?.name || ''}`, async rs => {
+    busy(true, 'שומר...');
+    try {
+      const recs = rs.map(r => ({ ...r, brigadeId: bid, role: '', certDate: '', notes: '', status: r.status || (findExisting({ ...r, brigadeId: bid }, ui.training) ? '' : 'בתהליך') }));
+      const res = await mergeRecords(recs, ui.training);
+      await loadState(); busy(false); render(); reportModal(res, `<p class="text-sm mt-3">📷 מקור: תמונה · ${esc(b?.name || '')}</p>`);
+    } catch (e) { busy(false); fail(e); }
+  });
+}
+
 // ===================== סיכומי הכשרה =====================
 const SUM_RES = { added: ['נוסף', 'bg-green-100 text-green-800'], updated: ['סטטוס עודכן', 'bg-sky-100 text-sky-800'], same: ['ללא שינוי', 'bg-slate-100 text-slate-600'], skipped: ['דולג', 'bg-amber-100 text-amber-800'] };
 const summariesOf = (bid, tid = ui.training) => (DB.summaries || []).filter(x => x.brigadeId === bid && x.trainingId === tid);
@@ -1578,7 +1667,8 @@ function summaryFormHtml(settlements = []) {
     <div><label class="lbl">מדריכים *</label><input name="instructors" class="inp" placeholder="שמות המדריכים" required></div>
     <div><div class="flex items-center gap-2 mb-1"><span class="lbl !mb-0">פירוט החניכים</span>
       <button type="button" data-action="sum-add-row" class="btn btn-light btn-sm mr-auto">+ הוסף חניך</button>
-      <button type="button" data-action="sum-paste-toggle" class="btn btn-light btn-sm">📋 הדבק רשימה</button></div>
+      <button type="button" data-action="sum-paste-toggle" class="btn btn-light btn-sm">📋 הדבק רשימה</button>
+      <label class="btn btn-dark btn-sm cursor-pointer">📷 מתמונה<input type="file" accept="image/*" class="hidden ocr-file" data-mode="summary"></label></div>
       <div id="sum-paste" class="hidden mb-2 rounded-lg bg-sky-50 border border-sky-200 p-2"><div class="text-xs text-slate-600 mb-1">שורה לכל חניך: <b>שם</b> — או: <b>יישוב, שם, מ"א</b> (אפשר להדביק עמודות מאקסל)</div>
         <textarea id="sum-paste-text" rows="4" class="inp text-sm"></textarea><button type="button" data-action="sum-paste-apply" class="btn btn-dark btn-sm mt-1">הוסף לרשימה</button></div>
       <datalist id="sum-set">${settlements.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
@@ -1657,6 +1747,8 @@ async function summaryPdf(id) {
     `סיכום_הכשרה_${b?.name || ''}_${x.date}.pdf`);
 }
 const summaryActions = {
+  'ocr-del': el => el.closest('.ocr-row').remove(),
+  'ocr-add': () => { $('#ocr-rows').insertAdjacentHTML('beforeend', ocrRowHtml()); $$('#ocr-rows .ocr-row').pop().querySelector('[data-p=name]').focus(); },
   'sum-new': el => openSummaryModal(el.dataset.bid),
   'sum-add-row': () => { $('#sum-rows').insertAdjacentHTML('beforeend', sumRowHtml()); const r = $$('#sum-rows .sum-row').pop(); r.querySelector('[data-p=name]').focus(); },
   'sum-del-row': el => { el.closest('.sum-row').remove(); sumRecount(); },
@@ -1763,6 +1855,9 @@ function publicFormView(keep = {}) {
   $('#app').innerHTML = publicShell(`<div class="card p-5">
     <div class="text-xs font-semibold text-emerald-700">${esc(I.training)}</div><h1 class="text-2xl font-black">${esc(I.brigade)}</h1>
     <p class="text-sm text-slate-500 mb-4">מלא שורה לכל אדם. אדם שכבר רשום — רק הסטטוס שלו יתעדכן.</p>
+    <div class="rounded-xl bg-sky-50 border border-sky-200 p-3 mb-4 text-sm">📷 <b>יש לכם רשימה מוכנה</b> (על מסך או על דף)? צלמו אותה —
+      <label class="btn btn-dark btn-sm cursor-pointer mt-2">צלם / העלה תמונה של רשימה<input type="file" accept="image/*" class="hidden ocr-file" data-mode="entry"></label>
+      <div class="text-[11px] text-slate-500 mt-1">המערכת תזהה את השמות ותציג אותם לבדיקה ותיקון לפני השליחה.</div></div>
     <form id="pf-form" class="space-y-3">
       <div><label class="lbl">יישוב</label><input name="settlement" class="inp" list="pf-set" value="${esc(keep.settlement || '')}"><datalist id="pf-set">${(I.settlements || []).map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
       <div><label class="lbl">שם ושם משפחה *</label><input name="name" class="inp" required></div>
