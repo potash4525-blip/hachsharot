@@ -148,6 +148,8 @@ const ERR_TEXT = {
   bad_brigade: 'בחר חטיבה',
   bad_command: 'פיקוד לא תקין',
   bad_pin_format: 'הקוד חייב להיות 4-12 ספרות או אותיות באנגלית',
+  bad_email: 'כתובת מייל לא תקינה',
+  no_email: 'קודם שמור כתובת מייל',
   'Could not find the function': 'השרת לא מוכן — יש להריץ את קובץ ה-SQL ב-Supabase'
 };
 function errText(msg) {
@@ -451,6 +453,7 @@ function headerView() {
         <span id="save-ind" class="opacity-0 transition-opacity text-[11px] bg-emerald-500/90 rounded-full px-2 py-0.5">נשמר ✓</span>
       </div>
       ${exp}
+      ${me.role !== 'brigade' ? `<button data-action="my-email" class="hbtn" title="התראות במייל">📧${me.email ? '' : ' מייל'}</button>` : ''}
       <button data-action="change-pw" class="hbtn" title="שינוי סיסמה">🔑 סיסמה</button>
       <button data-action="logout" class="hbtn">יציאה ⇦</button>
     </div>
@@ -497,7 +500,7 @@ function homeView() {
       ${progressBar(s.pct)}
       <button data-action="open-training" data-id="${t.id}" class="btn btn-primary justify-center !py-2.5">פתח מעקב ←</button></div>`;
   }).join('');
-  return `<h1 class="text-2xl font-black mb-1">הכשרות</h1><p class="text-sm text-slate-500 mb-4">בחר הכשרה כדי לראות את הדשבורד, החטיבות והתקנים שלה. לכל הכשרה רשימת חניכים ותקנים נפרדים.</p>
+  return formsBanner() + `<h1 class="text-2xl font-black mb-1">הכשרות</h1><p class="text-sm text-slate-500 mb-4">בחר הכשרה כדי לראות את הדשבורד, החטיבות והתקנים שלה. לכל הכשרה רשימת חניכים ותקנים נפרדים.</p>
     <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${cards || '<div class="card p-6 text-center text-slate-400">אין עדיין הכשרות</div>'}</div>
     ${isSuper() ? `<div class="card p-4 mt-4"><div class="font-bold mb-2">➕ הכשרה חדשה</div><div class="flex flex-wrap gap-2"><input id="nt-name" class="inp !w-auto flex-1 min-w-[180px]" placeholder="למשל: קורס חמ&quot;ל, רענון שנתי, עזרה ראשונה"><button data-action="add-training" class="btn btn-primary">+ הוסף</button></div></div>` : ''}`;
 }
@@ -527,7 +530,7 @@ function statCard(label, value, icon, extra = '') {
 function dashboardView() {
   const vis = visibleBrigades(), nat = calcStats(vis);
   const scopeLbl = isSuper() || (me.perms || {}).scopeType === 'all' ? 'סיכום ארצי' : 'סיכום תחום ההרשאה שלך';
-  let html = `<div class="flex items-end justify-between mb-3 flex-wrap gap-2"><div><div class="text-xs font-semibold text-emerald-700">דשבורד</div><h1 class="text-2xl font-black text-slate-800">${esc(curT().name)}</h1><div class="text-sm text-slate-500">${scopeLbl} · ${vis.length} חטיבות/גזרות · ${nat.total} רשומים</div></div></div>
+  let html = formsBanner(ui.training) + `<div class="flex items-end justify-between mb-3 flex-wrap gap-2"><div><div class="text-xs font-semibold text-emerald-700">דשבורד</div><h1 class="text-2xl font-black text-slate-800">${esc(curT().name)}</h1><div class="text-sm text-slate-500">${scopeLbl} · ${vis.length} חטיבות/גזרות · ${nat.total} רשומים</div></div></div>
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
       ${statCard('תקן / יעד מוסמכים', nat.target, '🎯')}
       ${statCard('מוסמכים בפועל', nat.cert, '✅', 'text-green-700')}
@@ -1166,7 +1169,7 @@ function usersView() {
   const u = ui.userEdit ? DB.users.find(x => x.id === ui.userEdit) : null;
   const order = { super: 0, admin: 1, brigade: 2 };
   const rows = [...DB.users].sort((a, b) => order[a.role] - order[b.role]).map(x => `<tr class="border-t align-top">
-    <td class="p-2"><div class="font-bold ltr text-right">${esc(x.username)}</div><div class="text-xs text-slate-500">${esc(x.displayName || '')}</div></td>
+    <td class="p-2"><div class="font-bold ltr text-right">${esc(x.username)}</div><div class="text-xs text-slate-500">${esc(x.displayName || '')}</div>${x.email ? `<div class="text-[11px] ltr text-right ${x.notify === false ? 'text-slate-400 line-through' : 'text-sky-700'}">📧 ${esc(x.email)}</div>` : ''}</td>
     <td class="p-2">${x.mustChange ? '<div class="chip bg-amber-100 text-amber-800 mb-1">⏳ טרם קבע סיסמה</div>' : ''}<span class="chip ${x.role === 'super' ? 'bg-slate-800 text-white' : x.role === 'admin' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}">${ROLE_LABEL[x.role]}</span></td>
     <td class="p-2 text-xs">${esc(scopeText(x))}</td>
     <td class="p-2"><div class="flex flex-wrap gap-1">${permChips(x)}</div></td>
@@ -1196,6 +1199,8 @@ function userForm(u) {
       <div><label class="lbl">שם משתמש *</label><input name="username" class="inp ltr" autocapitalize="none" value="${esc(u?.username || '')}" required></div>
       <div><label class="lbl">שם תצוגה</label><input name="displayName" class="inp" value="${esc(u?.displayName || '')}"></div>
     </div>
+    <div id="uf-email" class="${role === 'brigade' ? 'hidden' : ''}"><label class="lbl">מייל להתראות (לא חובה)</label><input name="email" type="email" class="inp ltr" value="${esc(u?.email || '')}" placeholder="name@gmail.com">
+      <label class="flex items-center gap-2 text-sm mt-1"><input type="checkbox" name="notify" value="1" ${u?.notify === false ? '' : 'checked'}> לשלוח מיילים כשממלאים טפסים + תזכורת יומית ב-18:00</label></div>
     <div><label class="lbl">${u ? 'סיסמה זמנית חדשה (השאר ריק כדי לא לשנות)' : 'סיסמה זמנית *'}</label><input name="password" class="inp ltr" autocomplete="new-password">
       <p class="text-[11px] text-slate-500 mt-1">בכניסה הראשונה המשתמש יחויב לקבוע סיסמה אישית משלו.</p></div>
     <div><label class="lbl">רמת הרשאה</label><select name="role" id="uf-role" class="inp" ${u && u.id === me.id ? 'disabled' : ''}>
@@ -1222,6 +1227,7 @@ function toggleUserForm() {
   const role = $('#uf-role')?.value, scope = $('#uf-scope')?.value;
   $('#uf-admin')?.classList.toggle('hidden', role !== 'admin');
   $('#uf-brigade')?.classList.toggle('hidden', role !== 'brigade');
+  $('#uf-email')?.classList.toggle('hidden', role === 'brigade');
   $('#uf-commands')?.classList.toggle('hidden', scope !== 'commands');
   $('#uf-brigades')?.classList.toggle('hidden', scope !== 'brigades');
 }
@@ -1245,7 +1251,10 @@ async function saveUser(form) {
     p.brigadeId = fd.get('brigadeId'); if (!p.brigadeId) return toast('בחר חטיבה', 'err');
   }
   try {
-    await mutate('app_save_user', { p, p_password: password });
+    const saved = await mutate('app_save_user', { p, p_password: password });
+    const email = String(fd.get('email') || '').trim(), notify = !!fd.get('notify');
+    if (role !== 'brigade' && saved?.id && (email !== (existing?.email || '') || notify !== (existing?.notify !== false)))
+      await mutate('app_set_user_email', { p_user: saved.id, p_email: email, p_notify: notify });
     ui.userEdit = null; await loadState(); toast(existing ? (password ? 'עודכן ✓ — בכניסה הבאה יקבע סיסמה חדשה' : 'המשתמש עודכן ✓') : 'המשתמש נוצר ✓ — בכניסה הראשונה יקבע סיסמה אישית'); render();
   } catch (e) { fail(e); }
 }
@@ -1280,6 +1289,8 @@ function backupView() {
       <div class="card p-4"><h3 class="font-bold mb-1">📊 מצב המערכת</h3>
         <div class="text-sm leading-7">פיקודים: <b>${DB.commands.length}</b> · חטיבות: <b>${DB.brigades.length}</b> · חניכים: <b>${DB.trainees.length}</b> · משתמשים: <b>${DB.users.length}</b><br>
         <span class="${netCls()}"></span> הנתונים נשמרים בשרת ומסונכרנים לכל המכשירים</div></div>
+      <div class="card p-4"><h3 class="font-bold mb-1">📧 התראות במייל</h3>${notifyStatusHtml()}
+        <div class="flex flex-wrap gap-2 mt-2"><button data-action="my-email" class="btn btn-light">המייל שלי</button><button data-action="notify-test" class="btn btn-primary">שלח מייל בדיקה</button></div></div>
       <div class="card p-4 border-red-200"><h3 class="font-bold mb-1 text-red-700">⚠ אזור מסוכן</h3><p class="text-xs text-slate-500 mb-3">מוחק את כל החטיבות, החניכים ומשתמשי החטיבות (למשל לפני עלייה לאוויר, כדי למחוק את נתוני הדוגמה). מומלץ לייצא גיבוי קודם.</p>
         <button data-action="wipe-data" class="btn btn-danger">מחק את כל החטיבות והחניכים</button></div>
     </div>
@@ -1475,6 +1486,9 @@ window.addEventListener('afterprint', () => { $('#print-area').innerHTML = ''; }
 const actions = {
   'logout': logout,
   'change-pw': changePassword,
+  'my-email': myEmailModal,
+  'notify-test': notifyTest,
+  'forms-track': el => formsTrackModal(el.dataset.tid || ''),
   'open-training': el => openTraining(el.dataset.id),
   'brig-xlsx': el => exportBrigadeXLSX(el.dataset.bid),
   'dl-template': downloadTemplate,
@@ -1850,6 +1864,65 @@ function formMessage(L) {
   const b = getBrigade(L.brigadeId), t = getTraining(L.trainingId);
   return `${KIND_LABEL[L.kind || 'entry']} — *${b?.name || ''}* (${t?.name || ''})\nקישור: ${formUrl(L.token)}\nקוד כניסה: ${L.pin}`;
 }
+// ---------- מעקב מילוי טפסים + התראות ----------
+const fmtAgo = iso => { if (!iso) return ''; const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  return m < 1 ? 'עכשיו' : m < 60 ? `לפני ${m} דק'` : m < 1440 ? `לפני ${Math.round(m / 60)} שע'` : m < 2880 ? 'אתמול' : `לפני ${Math.round(m / 1440)} ימים`; };
+function linkStatusHtml(L) {
+  if (!L) return '<span class="chip bg-slate-100 text-slate-500">לא נשלח</span>';
+  return L.submissions ? `<span class="chip bg-emerald-100 text-emerald-800">✓ מולא${L.submissions > 1 ? ` ${L.submissions} פעמים` : ''} · ${fmtAgo(L.lastSubmitAt)}</span>`
+    : `<span class="chip bg-amber-100 text-amber-800">⏳ טרם מולא · נשלח ${fmtAgo(L.createdAt)}</span>`;
+}
+const seenKey = () => 'hk_forms_seen_' + (me?.id || '');
+const formsSeen = () => { try { return localStorage.getItem(seenKey()) || ''; } catch (e) { return ''; } };
+function markFormsSeen() { try { localStorage.setItem(seenKey(), new Date().toISOString()); } catch (e) { } }
+function formsBanner(tid) {
+  if (!me || me.role === 'brigade') return '';
+  const links = (DB.formLinks || []).filter(L => !tid || L.trainingId === tid);
+  if (!links.length) return '';
+  const seen = formsSeen();
+  const fresh = links.filter(L => L.lastSubmitAt && (!seen || L.lastSubmitAt > seen)).length;
+  const pending = links.filter(L => !L.submissions).length;
+  return `<button data-action="forms-track" data-tid="${esc(tid || '')}" class="w-full text-right card p-3 mb-3 flex flex-wrap items-center gap-2 ${fresh ? 'border-emerald-400 bg-emerald-50' : ''}">
+    <span class="font-bold">📬 מעקב טפסים:</span>
+    ${fresh ? `<span class="chip bg-emerald-600 text-white">🆕 ${fresh} מולאו מאז הביקור הקודם</span>` : ''}
+    <span class="chip ${pending ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${pending ? `⏳ ${pending} עוד לא מולאו` : '✓ כל הטפסים מולאו'}</span>
+    <span class="text-xs text-sky-700 mr-auto">הצג פירוט ←</span></button>`;
+}
+function formsTrackModal(tid) {
+  const trs = DB.trainings.filter(t => !tid || t.id === tid);
+  const seen = formsSeen();
+  const body = trs.map(t => {
+    const rows = visibleBrigades().map(b => {
+      const e = getFormLink(b.id, 'entry', t.id), sm = getFormLink(b.id, 'summary', t.id);
+      if (!e && !sm) return '';
+      const isNew = [e, sm].some(L => L?.lastSubmitAt && (!seen || L.lastSubmitAt > seen));
+      return `<tr class="border-t ${isNew ? 'bg-emerald-50' : ''}"><td class="p-2 font-bold">${isNew ? '🆕 ' : ''}${esc(b.name)}</td><td class="p-2">${linkStatusHtml(e)}</td><td class="p-2">${linkStatusHtml(sm)}</td></tr>`;
+    }).join('');
+    return rows ? `<div class="mb-4"><div class="font-black mb-1">${esc(t.name)}</div><div class="overflow-x-auto"><table class="w-full text-sm min-w-[420px]"><thead class="bg-slate-50 text-xs text-slate-600"><tr><th class="p-2 text-right">חטיבה</th><th class="p-2 text-right">👤 הזנת חניכים</th><th class="p-2 text-right">📝 סיכום הכשרה</th></tr></thead><tbody>${rows}</tbody></table></div></div>` : '';
+  }).join('');
+  openModal('📬 מעקב מילוי טפסים', (body || '<p class="text-slate-500">עוד לא נוצרו קישורים לטפסים.</p>') +
+    `<p class="text-xs text-slate-500 mt-2">מוצגות רק חטיבות שנוצר להן קישור. ${me.email ? `התראות נשלחות ל-<b class="ltr">${esc(me.email)}</b>.` : 'רוצה לקבל מייל כשממלאים? לחץ 📧 למעלה.'}</p>`, [{ label: 'סגור' }], true);
+  markFormsSeen(); setTimeout(softRender, 0);
+}
+function notifyStatusHtml() {
+  const st = DB.meta?.notifyStatus;
+  return `<p class="text-xs text-slate-500 leading-5">מייל לכל מנהל (לפי התחום שלו) כשחטיבה ממלאת טופס, ותזכורת כל יום ב-18:00 על טפסים שעוד לא מולאו. את המייל של כל מנהל קובעים בניהול משתמשים.</p>
+    ${st ? `<div class="text-xs mt-2 rounded-lg p-2 ${String(st.text).startsWith('⚠') ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}">שליחה אחרונה (${esc(st.at)}): ${esc(st.text)}</div>` : '<div class="text-xs mt-2 text-slate-400">עוד לא נשלחו מיילים.</div>'}`;
+}
+function myEmailModal() {
+  const el = openModal('📧 התראות במייל', `<label class="lbl">המייל שלך</label><input id="me-email" type="email" class="inp ltr" value="${esc(me.email || '')}" placeholder="name@gmail.com">
+    <label class="flex items-center gap-2 text-sm mt-2"><input type="checkbox" id="me-notify" ${me.notify === false ? '' : 'checked'}> לקבל מייל כשממלאים טפסים + תזכורת יומית ב-18:00</label>
+    <p class="text-xs text-slate-500 mt-2">תקבל מיילים רק על החטיבות שבתחום שלך.</p>`,
+    [{ label: 'שמור', cls: 'btn-primary', action: m => {
+      mutate('app_set_user_email', { p_user: me.id, p_email: m.querySelector('#me-email').value, p_notify: m.querySelector('#me-notify').checked })
+        .then(async () => { await reloadAndRender(); toast('נשמר ✓'); }).catch(fail);
+    } }, { label: 'שלח מייל בדיקה', action: () => { notifyTest(); return false; } }, { label: 'ביטול' }]);
+  setTimeout(() => el.querySelector('#me-email')?.focus(), 50);
+}
+async function notifyTest() {
+  if (!me.email) return toast(ERR_TEXT.no_email, 'err');
+  try { await call('app_notify_test'); toast(`נשלח מייל בדיקה ל-${me.email} — בדוק את תיבת הדואר (וגם ספאם) בעוד דקה`); setTimeout(() => reloadAndRender().catch(() => { }), 15000); } catch (e) { fail(e); }
+}
 function linkBlock(bid, kind) {
   const L = getFormLink(bid, kind);
   const desc = kind === 'entry' ? 'ממלאים שם, יישוב, מ"א וסטטוס — אדם אחד בכל פעם.' : 'מדריך ממלא סיכום אימון: תאריך, מדריכים, רשימת משתתפים ולקחים. המשתתפים נכנסים לרשימה.';
@@ -1859,7 +1932,7 @@ function linkBlock(bid, kind) {
   return `<div class="rounded-xl border border-emerald-300 bg-emerald-50 p-3"><div class="font-bold">${kind === 'entry' ? '👤' : '📝'} ${KIND_LABEL[kind]} <span class="chip bg-emerald-600 text-white">פעיל</span></div>
     <p class="text-xs text-slate-500 my-1">${desc}</p>
     <div class="ltr text-xs break-all bg-white rounded-lg border p-2 mt-1">${esc(formUrl(L.token))}</div>
-    <div class="flex items-center gap-2 mt-2"><span class="lbl !mb-0">קוד:</span><span class="text-xl font-black tracking-widest ltr">${esc(L.pin)}</span><span class="text-xs text-slate-500 mr-auto">שליחות: ${L.submissions || 0}</span></div>
+    <div class="flex items-center gap-2 mt-2"><span class="lbl !mb-0">קוד:</span><span class="text-xl font-black tracking-widest ltr">${esc(L.pin)}</span><span class="text-xs mr-auto">${linkStatusHtml(L)}</span></div>
     <div class="flex flex-wrap gap-1.5 mt-2">
       <button data-action="fl-copy" data-bid="${bid}" data-kind="${kind}" class="btn btn-primary btn-sm">📋 העתק הודעה</button>
       <button data-action="fl-wa" data-bid="${bid}" data-kind="${kind}" class="btn btn-dark btn-sm">💬 וואטסאפ</button>
