@@ -101,7 +101,6 @@ const ROLE_LABEL = { super: 'מנהל על', admin: 'מנהל', brigade: 'משת
 const FIELDS = [
   { key: 'settlement', label: 'יישוב' },
   { key: 'name', label: 'שם ושם משפחה' },
-  { key: 'tz', label: 'מ"א (לא חובה)' },
   { key: 'role', label: 'תפקיד' },
   { key: 'status', label: 'סטטוס הכשרה' },
   { key: 'certDate', label: 'תאריך הסמכה' },
@@ -657,7 +656,7 @@ function sheetView(b) {
           <thead><tr>
             ${del ? `<th class="rownum"><input type="checkbox" id="chk-all" style="width:auto"></th>` : ''}
             <th class="rownum">#</th>
-            ${th('settlement', 'יישוב', 'min-w-[120px]')}${th('name', 'שם ושם משפחה', 'min-w-[150px]')}${th('tz', 'מ"א', 'min-w-[115px]')}${th('role', 'תפקיד', 'min-w-[105px]')}${th('status', 'סטטוס הכשרה', 'min-w-[125px]')}${th('certDate', 'תאריך הסמכה', 'min-w-[135px]')}${th('notes', 'הערות', 'min-w-[170px]')}
+            ${th('settlement', 'יישוב', 'min-w-[120px]')}${th('name', 'שם ושם משפחה', 'min-w-[150px]')}${th('role', 'תפקיד', 'min-w-[105px]')}${th('status', 'סטטוס הכשרה', 'min-w-[125px]')}${th('certDate', 'תאריך הסמכה', 'min-w-[135px]')}${th('notes', 'הערות', 'min-w-[170px]')}
             ${del ? '<th class="rownum"></th>' : ''}
           </tr></thead>
           <tbody id="sheet-body" data-bid="${b.id}"></tbody>
@@ -691,7 +690,6 @@ function rowHtml(t, i, editable, del) {
     <td class="rownum">${i + 1}</td>
     ${inp('settlement', 'list="dl-set"')}
     ${inp('name', 'placeholder="שם ושם משפחה"')}
-    ${inp('tz', 'class="ltr" inputmode="numeric" placeholder="—"')}
     ${editable ? `<td><select data-id="${t.id}" data-field="role">${optionList(ROLES, t.role)}</select></td>` : `<td class="ro">${esc(t.role)}</td>`}
     ${editable ? `<td><select data-id="${t.id}" data-field="status" class="${statusCls(t.status)}">${optionList(STATUSES, t.status)}</select></td>` : `<td class="ro"><span class="chip ${STATUS_STYLE[t.status] || ''}">${esc(t.status)}</span></td>`}
     ${editable ? `<td><input type="date" data-id="${t.id}" data-field="certDate" value="${esc(t.certDate)}"></td>` : `<td class="ro">${fmtDate(t.certDate)}</td>`}
@@ -971,7 +969,7 @@ function buildRecords(imp) {
     const get = (r, k) => idx[k] >= 0 ? r[idx[k]] : '';
     for (const r of s.rows.slice(h + 1)) {
       const rec = {
-        name: (String(get(r, 'name') ?? '').trim() || [get(r, 'firstName'), get(r, 'lastName')].map(x => String(x ?? '').trim()).filter(Boolean).join(' ')), tz: String(get(r, 'tz') ?? '').trim(), settlement: String(get(r, 'settlement') ?? '').trim(),
+        name: (String(get(r, 'name') ?? '').trim() || [get(r, 'firstName'), get(r, 'lastName')].map(x => String(x ?? '').trim()).filter(Boolean).join(' ')), tz: '', settlement: String(get(r, 'settlement') ?? '').trim(),
         role: normRole(get(r, 'role')), status: normStatus(get(r, 'status')), certDate: normDate(get(r, 'certDate')), notes: String(get(r, 'notes') ?? '').trim()
       };
       if (!rec.name && !rec.tz) continue;
@@ -1112,7 +1110,7 @@ function importStageView() {
     const b = getBrigade(r.brigadeId);
     const bl = b ? esc(b.name) : r.pendingBrigade ? `<span class="text-sky-700">🆕 ${esc(r.pendingBrigade)}</span>` : `<span class="text-red-600">❌ ${esc(r.unknownBrigade || '')}</span>`;
     const ex = findExisting(r, imp.trainingId);
-    return `<tr class="border-t"><td class="p-1.5">${esc(r.name)}</td><td class="p-1.5 ltr">${esc(r.tz)}</td><td class="p-1.5">${esc(r.role)}</td><td class="p-1.5">${esc(r.status)}</td><td class="p-1.5">${fmtDate(r.certDate)}</td><td class="p-1.5">${bl}</td><td class="p-1.5">${!ex ? '<span class="chip bg-green-100 text-green-800">חדש</span>' : r.status && r.status !== ex.status ? `<span class="chip bg-sky-100 text-sky-800">סטטוס: ${esc(ex.status)} ← ${esc(r.status)}</span>` : '<span class="chip bg-slate-100 text-slate-500">קיים, ללא שינוי</span>'}</td></tr>`;
+    return `<tr class="border-t"><td class="p-1.5">${esc(r.name)}</td><td class="p-1.5">${esc(r.role)}</td><td class="p-1.5">${esc(r.status)}</td><td class="p-1.5">${fmtDate(r.certDate)}</td><td class="p-1.5">${bl}</td><td class="p-1.5">${!ex ? '<span class="chip bg-green-100 text-green-800">חדש</span>' : r.status && r.status !== ex.status ? `<span class="chip bg-sky-100 text-sky-800">סטטוס: ${esc(ex.status)} ← ${esc(r.status)}</span>` : '<span class="chip bg-slate-100 text-slate-500">קיים, ללא שינוי</span>'}</td></tr>`;
   }).join('');
   return `<div class="card p-4 border-2 border-emerald-300">
     ${imp.ctx ? `<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 mb-3 text-sm">📤 הקובץ ייכנס ל<b>${esc(lockB?.name || '')}</b> בהכשרה <b>${esc(getTraining(imp.trainingId)?.name || '')}</b>.<br><span class="text-xs text-slate-500">מי שכבר קיים — רק הסטטוס שלו יתעדכן (אם השתנה). חדשים — יתווספו.</span></div>` : `<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 mb-3">
@@ -1141,7 +1139,7 @@ function importStageView() {
       ${newNames.size ? `<span class="chip bg-sky-100 text-sky-800">${newNames.size} חטיבות חדשות ייווצרו</span>` : ''}
       ${unresolved ? `<span class="chip bg-red-100 text-red-700">${unresolved} ללא חטיבה תואמת — ידולגו</span>` : ''}
     </div>
-    <div class="overflow-x-auto rounded-lg border mb-3"><table class="w-full text-xs min-w-[600px]"><thead class="bg-slate-100"><tr><th class="p-1.5 text-right">שם</th><th class="p-1.5 text-right">ת"ז</th><th class="p-1.5 text-right">תפקיד</th><th class="p-1.5 text-right">סטטוס</th><th class="p-1.5 text-right">תאריך</th><th class="p-1.5 text-right">חטיבה</th><th class="p-1.5 text-right">פעולה</th></tr></thead>
+    <div class="overflow-x-auto rounded-lg border mb-3"><table class="w-full text-xs min-w-[600px]"><thead class="bg-slate-100"><tr><th class="p-1.5 text-right">שם</th><th class="p-1.5 text-right">תפקיד</th><th class="p-1.5 text-right">סטטוס</th><th class="p-1.5 text-right">תאריך</th><th class="p-1.5 text-right">חטיבה</th><th class="p-1.5 text-right">פעולה</th></tr></thead>
       <tbody>${preview || '<tr><td colspan="7" class="p-3 text-center text-slate-400">אין רשומות — בדוק את המיפוי</td></tr>'}</tbody></table></div>
     ${recs.length > 8 ? `<p class="text-xs text-slate-500 mb-3">מוצגות 8 הראשונות מתוך ${recs.length}</p>` : ''}
     <div class="flex gap-2"><button data-action="run-import" class="btn btn-primary">✓ בצע מיזוג חכם</button><button data-action="cancel-import" class="btn btn-light">ביטול</button></div>
@@ -1350,12 +1348,12 @@ const bySetName = (x, y) => String(x.settlement || '').localeCompare(String(y.se
 function brigadeWs(b) {
   const c = getCommand(b.commandId), s = calcStats([b]);
   const r2 = [[`${b.name} — ${c?.name || ''} — ${curT().name}`], [`תקן: ${s.target} · מוסמכים: ${s.cert} · יתרה: ${s.remaining} · עמידה: ${s.pct}%`],
-    ['#', 'יישוב', 'שם ושם משפחה', 'מ"א', 'תפקיד', 'סטטוס הכשרה', 'תאריך הסמכה', 'הערות', 'עודכן לאחרונה']];
-  traineesOf(b.id).sort(bySetName).forEach((t, i) => r2.push([i + 1, t.settlement, t.name, String(t.tz || ''), t.role, t.status, fmtDate(t.certDate), t.notes, fmtDateTime(t.updatedAt)]));
+    ['#', 'יישוב', 'שם ושם משפחה', 'תפקיד', 'סטטוס הכשרה', 'תאריך הסמכה', 'הערות', 'עודכן לאחרונה']];
+  traineesOf(b.id).sort(bySetName).forEach((t, i) => r2.push([i + 1, t.settlement, t.name, t.role, t.status, fmtDate(t.certDate), t.notes, fmtDateTime(t.updatedAt)]));
   const w2 = XLSX.utils.aoa_to_sheet(r2);
-  w2['!cols'] = [{ wch: 5 }, { wch: 15 }, { wch: 22 }, { wch: 12 }, { wch: 10 }, { wch: 13 }, { wch: 13 }, { wch: 26 }, { wch: 16 }];
-  w2['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } }];
-  w2['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 2, c: 0 }, e: { r: Math.max(r2.length - 1, 2), c: 8 } }) };
+  w2['!cols'] = [{ wch: 5 }, { wch: 15 }, { wch: 22 }, { wch: 10 }, { wch: 13 }, { wch: 13 }, { wch: 26 }, { wch: 16 }];
+  w2['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 7 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } }];
+  w2['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 2, c: 0 }, e: { r: Math.max(r2.length - 1, 2), c: 7 } }) };
   return w2;
 }
 function exportBrigadeXLSX(bid) {
@@ -1383,7 +1381,7 @@ function openPdfModal() {
 const kpisHtml = (s, labels = ['תקן', 'מוסמכים', 'יתרה להסמכה', 'אחוז עמידה']) =>
   `<div class="kpis"><div class="kpi"><span>${labels[0]}</span><b>${s.target}</b></div><div class="kpi"><span>${labels[1]}</span><b class="g">${s.cert}</b></div><div class="kpi"><span>${labels[2]}</span><b class="${s.remaining ? pctClassRep(s.pct) : 'g'}">${s.remaining}</b></div><div class="kpi"><span>${labels[3]}</span><b class="${pctClassRep(s.pct)}">${s.pct}%</b></div></div>`;
 const DASH_THEAD = '<tr><th>פיקוד</th><th>חטיבה / גזרה</th><th>תקן</th><th>מוסמכים</th><th>בתהליך</th><th>רענון</th><th>יתרה</th><th>% עמידה</th></tr>';
-const BRIG_THEAD = '<tr><th>#</th><th>יישוב</th><th>שם ושם משפחה</th><th>מ"א</th><th>תפקיד</th><th>סטטוס</th><th>תאריך הסמכה</th><th>הערות</th></tr>';
+const BRIG_THEAD = '<tr><th>#</th><th>יישוב</th><th>שם ושם משפחה</th><th>תפקיד</th><th>סטטוס</th><th>תאריך הסמכה</th><th>הערות</th></tr>';
 function dashRows(vis) {
   const rows = [];
   for (const c of DB.commands) {
@@ -1397,7 +1395,7 @@ function dashRows(vis) {
 }
 function brigadeRows(b) {
   return traineesOf(b.id).sort(bySetName).map((t, i) =>
-    `<tr><td>${i + 1}</td><td>${esc(t.settlement)}</td><td>${esc(t.name)}</td><td>${esc(t.tz)}</td><td>${esc(t.role)}</td><td class="${t.status === 'מוסמך' ? 'g' : t.status === 'לא מוסמך' ? 'r' : 'o'}"><b>${esc(t.status)}</b></td><td>${fmtDate(t.certDate)}</td><td>${esc(t.notes)}</td></tr>`);
+    `<tr><td>${i + 1}</td><td>${esc(t.settlement)}</td><td>${esc(t.name)}</td><td>${esc(t.role)}</td><td class="${t.status === 'מוסמך' ? 'g' : t.status === 'לא מוסמך' ? 'r' : 'o'}"><b>${esc(t.status)}</b></td><td>${fmtDate(t.certDate)}</td><td>${esc(t.notes)}</td></tr>`);
 }
 const brigadeTitle = b => `<h2>${esc(b.name)} <span style="font-weight:400;font-size:12px;color:#64748b">· ${esc(getCommand(b.commandId)?.name || '')}</span></h2>`;
 function reportHeadHtml(scope, bid) {
@@ -1410,7 +1408,7 @@ function reportSections(scope, bid) {
   const vis = visibleBrigades(), secs = [];
   if (scope !== 'brigade') secs.push({ newPage: false, head: kpisHtml(calcStats(vis)) + '<h2>סיכום לפי פיקודים וחטיבות</h2>', cont: '<h2>סיכום לפי פיקודים וחטיבות (המשך)</h2>', thead: DASH_THEAD, rows: dashRows(vis), empty: 8 });
   const list = scope === 'full' ? vis : scope === 'brigade' ? [getBrigade(bid)].filter(Boolean) : [];
-  for (const b of list) secs.push({ newPage: scope === 'full', head: brigadeTitle(b) + kpisHtml(calcStats([b]), ['תקן', 'מוסמכים', 'יתרה', 'עמידה']), cont: `<h2>${esc(b.name)} (המשך)</h2>`, thead: BRIG_THEAD, rows: brigadeRows(b), empty: 8 });
+  for (const b of list) secs.push({ newPage: scope === 'full', head: brigadeTitle(b) + kpisHtml(calcStats([b]), ['תקן', 'מוסמכים', 'יתרה', 'עמידה']), cont: `<h2>${esc(b.name)} (המשך)</h2>`, thead: BRIG_THEAD, rows: brigadeRows(b), empty: 7 });
   return secs;
 }
 function reportHtml(scope, bid) { // גרסת הדפסה
@@ -1598,7 +1596,7 @@ function rowsFromSheets(sheets) {
     const headers = (sh.rows[h] || []).map(x => String(x).trim()); const m = guessMapping(headers);
     if (!m.name && !m.firstName && !m.lastName) continue;
     const ix = k => m[k] ? headers.indexOf(m[k]) : -1; const g = (r, k) => ix(k) >= 0 ? String(r[ix(k)] ?? '').trim() : '';
-    return sh.rows.slice(h + 1).map(r => ({ settlement: g(r, 'settlement'), name: g(r, 'name') || [g(r, 'firstName'), g(r, 'lastName')].filter(Boolean).join(' '), tz: g(r, 'tz').replace(/[^0-9]/g, ''), status: normStatus(g(r, 'status')) })).filter(r => r.name || r.tz);
+    return sh.rows.slice(h + 1).map(r => ({ settlement: g(r, 'settlement'), name: g(r, 'name') || [g(r, 'firstName'), g(r, 'lastName')].filter(Boolean).join(' '), tz: '', status: normStatus(g(r, 'status')) })).filter(r => r.name || r.tz);
   }
   return null;
 }
