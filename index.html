@@ -787,14 +787,13 @@ function portalView() {
       <form id="quick-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div><label class="lbl">יישוב</label><input name="settlement" class="inp" list="dl-set"></div>
         <div><label class="lbl">שם ושם משפחה *</label><input name="name" class="inp" required></div>
-        <div><label class="lbl">מ"א (לא חובה)</label><input name="tz" class="inp ltr" inputmode="numeric"></div>
         <div><label class="lbl">תפקיד</label><select name="role" class="inp">${ROLES.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select></div>
         <div><label class="lbl">סטטוס הכשרה</label><select name="status" class="inp">${STATUSES.map(r => `<option value="${esc(r)}" ${r === 'בתהליך' ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></div>
         <div><label class="lbl">תאריך הסמכה</label><input name="certDate" type="date" class="inp"></div>
         <div class="sm:col-span-2 lg:col-span-1"><label class="lbl">הערות</label><input name="notes" class="inp"></div>
         <div class="flex items-end"><button class="btn btn-primary w-full justify-center !py-2.5">שמור</button></div>
       </form>
-      <p class="text-xs text-slate-500 mt-2">אם האדם כבר רשום (לפי מ"א, או לפי שם כשאין מ"א) — הרשומה הקיימת תתעדכן ולא תיווצר כפילות.</p>
+      <p class="text-xs text-slate-500 mt-2">אם האדם כבר רשום (לפי השם) — הרשומה הקיימת תתעדכן ולא תיווצר כפילות.</p>
     </div>
     <div class="card p-4 mb-3">
       <h3 class="font-black text-lg mb-1">📤 העלאת קובץ אקסל / CSV</h3>
@@ -833,19 +832,19 @@ function uploadHelpHtml(open = false) {
     <summary class="font-bold cursor-pointer text-sky-900">📋 איך לסדר את הטבלה להעלאה?</summary>
     <div class="mt-2 space-y-1.5 text-slate-700">
       <p><b>שורה ראשונה = כותרות</b>, ומתחתיה שורה לכל אדם. סדר העמודות לא משנה — המערכת מזהה לבד לפי שם הכותרת, ובשלב הבדיקה אפשר לתקן.</p>
-      <p><b>עמודות מומלצות:</b> יישוב · שם ושם משפחה · מ"א · סטטוס.<br><span class="text-xs text-slate-500">שם פרטי ושם משפחה יכולים להיות גם בשתי עמודות נפרדות. מ"א לא חובה. רשות: תפקיד, תאריך הסמכה, הערות.</span></p>
+      <p><b>עמודות מומלצות:</b> יישוב · שם ושם משפחה · סטטוס.<br><span class="text-xs text-slate-500">שם פרטי ושם משפחה יכולים להיות גם בשתי עמודות נפרדות. רשות: תפקיד, תאריך הסמכה, הערות.</span></p>
       <p><b>סטטוס — מה לכתוב:</b> מוסמך (או: כן / V) · בתהליך (או: בהכשרה) · לא מוסמך (או: לא) · נדרש רענון.</p>
-      <p><b>מי שכבר רשום</b> (לפי מ"א, או לפי שם כשאין מ"א) — רק הסטטוס שלו מתעדכן. חדשים — מתווספים.</p>
+      <p><b>מי שכבר רשום</b> (לפי השם) — רק הסטטוס שלו מתעדכן. חדשים — מתווספים.</p>
       <button type="button" data-action="dl-template" class="btn btn-light btn-sm mt-1">⬇ הורד תבנית אקסל מוכנה</button>
     </div></details>`;
 }
 function downloadTemplate() {
   if (typeof XLSX === 'undefined') return toast('ספריית האקסל לא נטענה — בדוק חיבור לאינטרנט', 'err');
   const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
-  const ws = XLSX.utils.aoa_to_sheet([['יישוב', 'שם ושם משפחה', 'מ"א', 'סטטוס', 'תפקיד', 'תאריך הסמכה', 'הערות']]);
-  ws['!cols'] = [{ wch: 16 }, { wch: 24 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 24 }];
+  const ws = XLSX.utils.aoa_to_sheet([['יישוב', 'שם ושם משפחה', 'סטטוס', 'תפקיד', 'תאריך הסמכה', 'הערות']]);
+  ws['!cols'] = [{ wch: 16 }, { wch: 24 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 24 }];
   XLSX.utils.book_append_sheet(wb, ws, 'חניכים');
-  const help = XLSX.utils.aoa_to_sheet([['הסבר למילוי'], [''], ['ממלאים את הגיליון "חניכים" — שורה לכל אדם, לא משנים את שורת הכותרות.'], ['מ"א — לא חובה.'],
+  const help = XLSX.utils.aoa_to_sheet([['הסבר למילוי'], [''], ['ממלאים את הגיליון "חניכים" — שורה לכל אדם, לא משנים את שורת הכותרות.'],
     ['סטטוס — אחד מאלה: מוסמך / בתהליך / לא מוסמך / נדרש רענון'], ['תפקיד — רבש"ץ / חמ"ליסט / סגן (לא חובה)'], ['תאריך הסמכה — למשל 15/03/2026 (לא חובה)']]);
   help['!cols'] = [{ wch: 70 }];
   XLSX.utils.book_append_sheet(wb, help, 'הסבר');
@@ -1632,7 +1631,7 @@ function publicHelpHtml(kind) {
     <p>אחר כך <b>בודקים ומתקנים</b> ולוחצים "שמור". מה שלא זוהה — ממלאים ידנית.</p>
     <p>"נקודות לשיפור / בעיות" ← לקחים לשיפור. "מה היה טוב / חוזקות" ← לקחים לשימור.</p></div></details>`;
   return `<details class="text-xs leading-5"><summary class="font-bold cursor-pointer text-sky-900">❓ איך לסדר את הרשימה?</summary><div class="mt-1 space-y-1 text-slate-700">
-    <p><b>אקסל:</b> שורה ראשונה = כותרות. <b>הסדר לא משנה</b> — המערכת מזהה לפי שם הכותרת: יישוב · שם ושם משפחה (או שם פרטי + שם משפחה) · מ"א (לא חובה) · סטטוס.</p>
+    <p><b>אקסל:</b> שורה ראשונה = כותרות. <b>הסדר לא משנה</b> — המערכת מזהה לפי שם הכותרת: יישוב · שם ושם משפחה (או שם פרטי + שם משפחה) · סטטוס.</p>
     <p><b>PDF / Word / תמונה / צילום מסך:</b> כל רשימה ברורה — המערכת מזהה את השמות לבד.</p>
     <p><b>סטטוס:</b> מוסמך (או V / כן) · בתהליך · לא מוסמך · נדרש רענון. בלי סטטוס — חדש ייכנס כ"בתהליך", קיים לא ישתנה.</p>
     <button type="button" data-action="dl-template" class="btn btn-light btn-sm">⬇ הורד תבנית אקסל</button></div></details>`;
@@ -1640,9 +1639,8 @@ function publicHelpHtml(kind) {
 function ocrRowHtml(r = {}, noChangeLabel = 'ללא שינוי') {
   return `<div class="ocr-row grid grid-cols-12 gap-1.5 items-center rounded-lg border bg-white p-1.5">
     <input data-p="settlement" class="inp col-span-6 sm:col-span-3 !py-1.5 !text-sm" placeholder="יישוב" value="${esc(r.settlement || '')}">
-    <input data-p="name" class="inp col-span-6 sm:col-span-4 !py-1.5 !text-sm" placeholder="שם ושם משפחה" value="${esc(r.name || '')}">
-    <input data-p="tz" class="inp col-span-4 sm:col-span-2 !py-1.5 !text-sm ltr" placeholder="מ״א" value="${esc(r.tz || '')}">
-    <select data-p="status" class="inp col-span-7 sm:col-span-2 !py-1.5 !text-xs"><option value="">${noChangeLabel}</option>${STATUSES.map(x => `<option ${r.status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    <input data-p="name" class="inp col-span-6 sm:col-span-5 !py-1.5 !text-sm" placeholder="שם ושם משפחה" value="${esc(r.name || '')}">
+    <select data-p="status" class="inp col-span-11 sm:col-span-3 !py-1.5 !text-xs"><option value="">${noChangeLabel}</option>${STATUSES.map(x => `<option ${r.status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
     <button type="button" data-action="ocr-del" class="col-span-1 text-red-500 font-bold text-lg">✕</button></div>`;
 }
 let OCR_CONFIRM = null;
@@ -1737,9 +1735,8 @@ function summariesSection(b) {
 function sumRowHtml(pp = {}) {
   return `<div class="sum-row grid grid-cols-12 gap-1.5 items-center rounded-lg border bg-white p-1.5">
     <input data-p="settlement" class="inp col-span-6 sm:col-span-3 !py-1.5 !text-sm" placeholder="יישוב" list="sum-set" value="${esc(pp.settlement || '')}">
-    <input data-p="name" class="inp col-span-6 sm:col-span-4 !py-1.5 !text-sm" placeholder="שם ושם משפחה *" value="${esc(pp.name || '')}">
-    <input data-p="tz" class="inp col-span-4 sm:col-span-2 !py-1.5 !text-sm ltr" placeholder="מ״א" inputmode="numeric" value="${esc(pp.tz || '')}">
-    <select data-p="status" class="inp col-span-7 sm:col-span-2 !py-1.5 !text-xs"><option value="">השתתף (ללא שינוי)</option>${STATUSES.map(x => `<option ${pp.status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    <input data-p="name" class="inp col-span-6 sm:col-span-5 !py-1.5 !text-sm" placeholder="שם ושם משפחה *" value="${esc(pp.name || '')}">
+    <select data-p="status" class="inp col-span-11 sm:col-span-3 !py-1.5 !text-xs"><option value="">השתתף (ללא שינוי)</option>${STATUSES.map(x => `<option ${pp.status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
     <button type="button" data-action="sum-del-row" class="col-span-1 text-red-500 font-bold text-lg" title="הסר">✕</button></div>`;
 }
 function summaryFormHtml(settlements = []) {
@@ -1758,7 +1755,7 @@ function summaryFormHtml(settlements = []) {
       <button type="button" data-action="sum-paste-toggle" class="btn btn-light btn-sm">📋 הדבק רשימה</button>
       <label class="btn btn-primary btn-sm cursor-pointer">📸 צלם רשימה<input type="file" accept="image/*" capture="environment" class="hidden ocr-file" data-mode="sumlist"></label>
       <label class="btn btn-dark btn-sm cursor-pointer">📎 רשימה מקובץ (אקסל)<input type="file" accept=".xlsx,.xls,.csv,.pdf,.docx,image/*" class="hidden ocr-file" data-mode="sumlist"></label></div>
-      <div id="sum-paste" class="hidden mb-2 rounded-lg bg-sky-50 border border-sky-200 p-2"><div class="text-xs text-slate-600 mb-1">שורה לכל חניך: <b>שם</b> — או: <b>יישוב, שם, מ"א</b> (אפשר להדביק עמודות מאקסל)</div>
+      <div id="sum-paste" class="hidden mb-2 rounded-lg bg-sky-50 border border-sky-200 p-2"><div class="text-xs text-slate-600 mb-1">שורה לכל חניך: <b>שם</b> — או: <b>יישוב, שם</b> (אפשר להדביק עמודות מאקסל)</div>
         <textarea id="sum-paste-text" rows="4" class="inp text-sm"></textarea><button type="button" data-action="sum-paste-apply" class="btn btn-dark btn-sm mt-1">הוסף לרשימה</button></div>
       <datalist id="sum-set">${settlements.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       <div id="sum-rows" class="space-y-1.5">${sumRowHtml()}${sumRowHtml()}${sumRowHtml()}</div>
@@ -1781,7 +1778,7 @@ function collectSummary(form) {
 function sumValidate(p) {
   if (!p.date) return 'יש לבחור תאריך';
   if (!p.instructors) return 'יש למלא מדריכים';
-  if (p.participants.some(x => !x.name)) return 'יש שורה עם מ"א בלי שם — השלם את השם';
+  if (p.participants.some(x => !x.name)) return 'יש שורה בלי שם — השלם את השם';
   return '';
 }
 function sumShow(t, ok) { const m = $('#sum-msg'); if (!m) return toast(t, ok ? 'ok' : 'err'); m.textContent = t; m.className = 'text-sm font-semibold ' + (ok ? 'text-green-700' : 'text-red-600'); }
@@ -1816,7 +1813,7 @@ function sumPasteApply() {
     const parts = l.split(/\t|,|;/).map(x => x.trim()).filter(Boolean);
     const tz = parts.find(x => /^\d{5,10}$/.test(x)) || '';
     const words = parts.filter(x => x !== tz);
-    const pp = words.length >= 2 ? { settlement: words[0], name: words[1], tz } : { name: words[0] || '', tz };
+    const pp = words.length >= 2 ? { settlement: words[0], name: words[1] } : { name: words[0] || '' };
     if (pp.name) rows.insertAdjacentHTML('beforeend', sumRowHtml(pp));
   }
   $('#sum-paste-text').value = ''; $('#sum-paste').classList.add('hidden'); sumRecount();
@@ -1831,8 +1828,8 @@ async function summaryPdf(id) {
     <h3>🔧 לקחים לשיפור</h3><div style="white-space:pre-wrap;font-size:12px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;margin-bottom:8px">${esc(x.improve) || '—'}</div>
     <h3>✅ לקחים לשימור</h3><div style="white-space:pre-wrap;font-size:12px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;margin-bottom:8px">${esc(x.preserve) || '—'}</div>
     <h2>פירוט החניכים</h2>`;
-  const rows = (x.participants || []).map((pp, i) => `<tr><td>${i + 1}</td><td>${esc(pp.settlement)}</td><td>${esc(pp.name)}</td><td>${esc(pp.tz)}</td><td>${esc(pp.status)}</td><td>${SUM_RES[pp.result]?.[0] || ''}</td></tr>`);
-  await renderPdf(head, [{ newPage: false, head: info, cont: '<h2>פירוט החניכים (המשך)</h2>', thead: '<tr><th>#</th><th>יישוב</th><th>שם ושם משפחה</th><th>מ"א</th><th>סטטוס</th><th>במערכת</th></tr>', rows, empty: 6 }],
+  const rows = (x.participants || []).map((pp, i) => `<tr><td>${i + 1}</td><td>${esc(pp.settlement)}</td><td>${esc(pp.name)}</td><td>${esc(pp.status)}</td><td>${SUM_RES[pp.result]?.[0] || ''}</td></tr>`);
+  await renderPdf(head, [{ newPage: false, head: info, cont: '<h2>פירוט החניכים (המשך)</h2>', thead: '<tr><th>#</th><th>יישוב</th><th>שם ושם משפחה</th><th>סטטוס</th><th>במערכת</th></tr>', rows, empty: 5 }],
     `סיכום_הכשרה_${b?.name || ''}_${x.date}.pdf`);
 }
 const summaryActions = {
@@ -1925,7 +1922,7 @@ async function notifyTest() {
 }
 function linkBlock(bid, kind) {
   const L = getFormLink(bid, kind);
-  const desc = kind === 'entry' ? 'ממלאים שם, יישוב, מ"א וסטטוס — אדם אחד בכל פעם.' : 'מדריך ממלא סיכום אימון: תאריך, מדריכים, רשימת משתתפים ולקחים. המשתתפים נכנסים לרשימה.';
+  const desc = kind === 'entry' ? 'ממלאים שם, יישוב וסטטוס — אדם אחד בכל פעם.' : 'מדריך ממלא סיכום אימון: תאריך, מדריכים, רשימת משתתפים ולקחים. המשתתפים נכנסים לרשימה.';
   if (!L) return `<div class="rounded-xl border p-3"><div class="font-bold">${kind === 'entry' ? '👤' : '📝'} ${KIND_LABEL[kind]}</div><p class="text-xs text-slate-500 my-1">${desc}</p>
     <div class="flex flex-wrap gap-2 items-end mt-2"><div><label class="lbl">קוד כניסה</label><input id="fl-pin-${kind}" class="inp ltr !w-28 text-center font-bold tracking-widest" value="${randomPin()}"></div>
     <button data-action="fl-create" data-bid="${bid}" data-kind="${kind}" class="btn btn-primary">🔗 צור קישור</button></div></div>`;
@@ -2012,7 +2009,6 @@ function publicFormView(keep = {}) {
     <form id="pf-form" class="space-y-3">
       <div><label class="lbl">יישוב</label><input name="settlement" class="inp" list="pf-set" value="${esc(keep.settlement || '')}"><datalist id="pf-set">${(I.settlements || []).map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
       <div><label class="lbl">שם ושם משפחה *</label><input name="name" class="inp" required></div>
-      <div><label class="lbl">מ"א (לא חובה)</label><input name="tz" class="inp ltr" inputmode="numeric"></div>
       <div><label class="lbl">סטטוס הכשרה *</label><select name="status" class="inp" required><option value="">— בחר —</option>${STATUSES.map(x => `<option ${keep.status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
       <div class="grid grid-cols-2 gap-3"><div><label class="lbl">תפקיד</label><select name="role" class="inp"><option value="">—</option>${ROLES.map(x => `<option value="${esc(x)}" ${keep.role === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
         <div><label class="lbl">תאריך הסמכה</label><input name="certDate" type="date" class="inp"></div></div>
