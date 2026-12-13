@@ -89,7 +89,24 @@
    ===================================================================== */
 
 // ===================== קבועים =====================
-const ROLES = ['רבש"ץ', 'חמ"ליסט', 'סגן'];
+const ROLES = ['רבש"ץ', 'חמ"ליסט', 'סגן', 'מדריך חמ"ל'];
+// "ידידה בן זמרה, חמליסט" → שם + תפקיד
+function roleOf(x) {
+  const k = String(x || '').replace(/["'״׳`\s.\-]/g, '').replace(/מיי?ל/g, 'מל');
+  if (!k) return '';
+  if (/^(מדריך|מדריכת)חמל/.test(k)) return 'מדריך חמ"ל';
+  if (/^(חמליסט|חמליסטית|מפעילחמל|מפעילתחמל|מפעיל)$/.test(k)) return 'חמ"ליסט';
+  if (/^(רבשץ|רבשצ|רבשצית)$/.test(k)) return 'רבש"ץ';
+  if (/^(סגן|סגנית|סרבשץ|סגןרבשץ)$/.test(k)) return 'סגן';
+  return '';
+}
+function splitNameRole(name, role = '') {
+  let n = String(name || '').trim(), r = roleOf(role) || String(role || '').trim();
+  const m = n.match(/^(.+?)\s*[,،\-–—\/(]\s*([^,،\-–—\/()]+?)\)?\s*$/);
+  if (m && roleOf(m[2])) { n = m[1].trim(); if (!r) r = roleOf(m[2]); }
+  return { name: n, role: r };
+}
+const roleSelect = (r, cls) => `<select data-p="role" class="inp ${cls} !py-1.5 !text-xs"><option value="">תפקיד</option>${[...new Set([...ROLES, ...(r && !ROLES.includes(r) ? [r] : [])])].map(x => `<option ${r === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
 const STATUSES = ['מוסמך', 'בתהליך', 'לא מוסמך', 'נדרש רענון'];
 const STATUS_STYLE = {
   'מוסמך': 'bg-green-100 text-green-800',
@@ -897,6 +914,7 @@ function normStatus(v) {
 }
 function normRole(v) {
   const s = String(v ?? '').trim(); if (!s) return '';
+  if (roleOf(s)) return roleOf(s);
   if (s.includes('סגן')) return 'סגן';
   if (s.includes('חמ')) return 'חמ"ליסט';
   if (s.includes('רבש')) return 'רבש"ץ';
@@ -972,6 +990,7 @@ function buildRecords(imp) {
         name: (String(get(r, 'name') ?? '').trim() || [get(r, 'firstName'), get(r, 'lastName')].map(x => String(x ?? '').trim()).filter(Boolean).join(' ')), tz: '', settlement: String(get(r, 'settlement') ?? '').trim(),
         role: normRole(get(r, 'role')), status: normStatus(get(r, 'status')), certDate: normDate(get(r, 'certDate')), notes: String(get(r, 'notes') ?? '').trim()
       };
+      Object.assign(rec, splitNameRole(rec.name, rec.role));
       if (!rec.name && !rec.tz) continue;
       const bname = imp.assign === 'column' ? get(r, 'brigade') : imp.assign === 'sheet' ? s.name : '';
       if (imp.assign === 'fixed') rec.brigadeId = imp.fixedBrigade;
@@ -1535,6 +1554,7 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target;
+  if (el.id === 'sum-bulk') { if (el.value) $$('#sum-rows [data-p=status]').forEach(x => x.value = el.value === '__keep' ? '' : el.value); return; }
   if (el.dataset.field && el.dataset.id) return updateTrainee(el.dataset.id, el.dataset.field, el.value, el);
   if (el.dataset.target) return setTarget(el.dataset.target, el.value);
   if (el.id === 'sh-fstatus') { ui.fStatus = el.value; return refreshTable(); }
@@ -1635,10 +1655,12 @@ function publicHelpHtml(kind) {
     <button type="button" data-action="dl-template" class="btn btn-light btn-sm">⬇ הורד תבנית אקסל</button></div></details>`;
 }
 function ocrRowHtml(r = {}, noChangeLabel = 'ללא שינוי') {
+  r = { ...r, ...splitNameRole(r.name, r.role) };
   return `<div class="ocr-row grid grid-cols-12 gap-1.5 items-center rounded-lg border bg-white p-1.5">
     <input data-p="settlement" class="inp col-span-6 sm:col-span-3 !py-1.5 !text-sm" placeholder="יישוב" value="${esc(r.settlement || '')}">
-    <input data-p="name" class="inp col-span-6 sm:col-span-5 !py-1.5 !text-sm" placeholder="שם ושם משפחה" value="${esc(r.name || '')}">
-    <select data-p="status" class="inp col-span-11 sm:col-span-3 !py-1.5 !text-xs"><option value="">${noChangeLabel}</option>${STATUSES.map(x => `<option ${r.status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    <input data-p="name" class="inp col-span-6 sm:col-span-3 !py-1.5 !text-sm" placeholder="שם ושם משפחה" value="${esc(r.name || '')}">
+    ${roleSelect(r.role, 'col-span-5 sm:col-span-2')}
+    <select data-p="status" class="inp col-span-6 sm:col-span-3 !py-1.5 !text-xs"><option value="">${noChangeLabel}</option>${STATUSES.map(x => `<option ${r.status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
     <button type="button" data-action="ocr-del" class="col-span-1 text-red-500 font-bold text-lg">✕</button></div>`;
 }
 let OCR_CONFIRM = null;
@@ -1699,7 +1721,7 @@ async function ocrStart(file, mode, bid) {
   ocrReview(rows, `רשימה מתמונה — ${b?.name || ''} · ${curT()?.name || ''}`, async rs => {
     busy(true, 'שומר...');
     try {
-      const recs = rs.map(r => ({ ...r, brigadeId: bid, role: '', certDate: '', notes: '', status: r.status || (findExisting({ ...r, brigadeId: bid }, ui.training) ? '' : 'בתהליך') }));
+      const recs = rs.map(r => ({ ...r, brigadeId: bid, role: r.role || '', certDate: r.status === 'מוסמך' ? today() : '', notes: '', status: r.status || (findExisting({ ...r, brigadeId: bid }, ui.training) ? '' : 'בתהליך') }));
       const res = await mergeRecords(recs, ui.training);
       await loadState(); busy(false); render(); reportModal(res, `<p class="text-sm mt-3">📷 מקור: תמונה · ${esc(b?.name || '')}</p>`);
     } catch (e) { busy(false); fail(e); }
@@ -1721,6 +1743,7 @@ function summariesSection(b) {
         <div class="grid sm:grid-cols-2 gap-3"><div class="rounded-lg bg-amber-50 p-2"><div class="lbl">🔧 לקחים לשיפור</div><div class="whitespace-pre-wrap">${esc(x.improve) || '—'}</div></div>
           <div class="rounded-lg bg-green-50 p-2"><div class="lbl">✅ לקחים לשימור</div><div class="whitespace-pre-wrap">${esc(x.preserve) || '—'}</div></div></div>
         <div class="flex flex-wrap gap-2 items-center"><span class="text-xs text-slate-400">נשמר ע"י ${esc(x.createdBy)} · ${fmtDateTime(x.createdAt)}</span>
+          ${can('edit') ? `<button data-action="sum-certify" data-id="${x.id}" class="btn btn-primary btn-sm">✅ סמן את המשתתפים כמוסמכים</button>` : ''}
           <button data-action="sum-pdf" data-id="${x.id}" class="btn btn-light btn-sm mr-auto">📄 PDF</button>
           ${can('delete') ? `<button data-action="sum-delete" data-id="${x.id}" class="btn btn-danger btn-sm">🗑</button>` : ''}</div>
       </div></details>`;
@@ -1731,10 +1754,12 @@ function summariesSection(b) {
     <div class="space-y-2">${cards || '<div class="text-sm text-slate-400 p-2">עדיין אין סיכומים לחטיבה הזו בהכשרה הזו.</div>'}</div></div>`;
 }
 function sumRowHtml(pp = {}) {
+  pp = { ...pp, ...splitNameRole(pp.name, pp.role) };
   return `<div class="sum-row grid grid-cols-12 gap-1.5 items-center rounded-lg border bg-white p-1.5">
     <input data-p="settlement" class="inp col-span-6 sm:col-span-3 !py-1.5 !text-sm" placeholder="יישוב" list="sum-set" value="${esc(pp.settlement || '')}">
-    <input data-p="name" class="inp col-span-6 sm:col-span-5 !py-1.5 !text-sm" placeholder="שם ושם משפחה *" value="${esc(pp.name || '')}">
-    <select data-p="status" class="inp col-span-11 sm:col-span-3 !py-1.5 !text-xs"><option value="">השתתף (ללא שינוי)</option>${STATUSES.map(x => `<option ${pp.status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    <input data-p="name" class="inp col-span-6 sm:col-span-3 !py-1.5 !text-sm" placeholder="שם ושם משפחה *" value="${esc(pp.name || '')}">
+    ${roleSelect(pp.role, 'col-span-5 sm:col-span-2')}
+    <select data-p="status" class="inp col-span-6 sm:col-span-3 !py-1.5 !text-xs"><option value="">השתתף (ללא שינוי)</option>${STATUSES.map(x => `<option ${pp.status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
     <button type="button" data-action="sum-del-row" class="col-span-1 text-red-500 font-bold text-lg" title="הסר">✕</button></div>`;
 }
 function summaryFormHtml(settlements = []) {
@@ -1756,6 +1781,9 @@ function summaryFormHtml(settlements = []) {
       <div id="sum-paste" class="hidden mb-2 rounded-lg bg-sky-50 border border-sky-200 p-2"><div class="text-xs text-slate-600 mb-1">שורה לכל חניך: <b>שם</b> — או: <b>יישוב, שם</b> (אפשר להדביק עמודות מאקסל)</div>
         <textarea id="sum-paste-text" rows="4" class="inp text-sm"></textarea><button type="button" data-action="sum-paste-apply" class="btn btn-dark btn-sm mt-1">הוסף לרשימה</button></div>
       <datalist id="sum-set">${settlements.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <div class="flex flex-wrap items-center gap-2 mb-2 rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-sm"><b>סטטוס לכל המשתתפים:</b>
+        <select id="sum-bulk" class="inp !w-auto !py-1.5 !text-sm"><option value="">— בחר —</option><option value="__keep">השתתף (ללא שינוי)</option>${STATUSES.map(x => `<option>${esc(x)}</option>`).join('')}</select>
+        <span class="text-[11px] text-slate-500">למשל: יום הסמכה ← "מוסמך". תאריך ההסמכה = תאריך ההכשרה.</span></div>
       <div id="sum-rows" class="space-y-1.5">${sumRowHtml()}${sumRowHtml()}${sumRowHtml()}</div>
       <div class="text-[11px] text-slate-500 mt-1">"השתתף (ללא שינוי)": חדש ייכנס כ"בתהליך", מי שכבר רשום לא ישתנה. בוחרים סטטוס רק כשרוצים לשנות.</div></div>
     <div><label class="lbl">🔧 לקחים לשיפור</label><textarea name="improve" rows="3" class="inp"></textarea></div>
@@ -1770,7 +1798,8 @@ function sumRecount() {
 }
 function collectSummary(form) {
   const fd = Object.fromEntries(new FormData(form));
-  const participants = $$('#sum-rows .sum-row').map(r => { const o = {}; r.querySelectorAll('[data-p]').forEach(i => o[i.dataset.p] = i.value.trim()); return o; }).filter(o => o.name || o.tz);
+  const participants = $$('#sum-rows .sum-row').map(r => { const o = {}; r.querySelectorAll('[data-p]').forEach(i => o[i.dataset.p] = i.value.trim()); return o; }).filter(o => o.name || o.tz)
+    .map(o => ({ ...o, ...splitNameRole(o.name, o.role), certDate: o.status === 'מוסמך' ? fd.date : '' }));
   return { date: fd.date, instructors: String(fd.instructors || '').trim(), count: fd.count, improve: fd.improve, preserve: fd.preserve, participants };
 }
 function sumValidate(p) {
@@ -1830,6 +1859,18 @@ async function summaryPdf(id) {
   await renderPdf(head, [{ newPage: false, head: info, cont: '<h2>פירוט החניכים (המשך)</h2>', thead: '<tr><th>#</th><th>יישוב</th><th>שם ושם משפחה</th><th>סטטוס</th><th>במערכת</th></tr>', rows, empty: 5 }],
     `סיכום_הכשרה_${b?.name || ''}_${x.date}.pdf`);
 }
+async function sumCertify(id) {
+  const x = (DB.summaries || []).find(s => s.id === id); if (!x) return;
+  const ppl = (x.participants || []).filter(pp => pp.name);
+  if (!ppl.length) return toast('אין משתתפים בסיכום', 'err');
+  if (!confirm(`לסמן ${ppl.length} משתתפים כ"מוסמך" עם תאריך הסמכה ${fmtDate(x.date)}?`)) return;
+  busy(true, 'מעדכן...');
+  try {
+    const recs = ppl.map(pp => ({ ...pp, ...splitNameRole(pp.name, pp.role), brigadeId: x.brigadeId, tz: '', status: 'מוסמך', certDate: x.date, notes: '' }));
+    const res = await mergeRecords(recs, x.trainingId);
+    await loadState(); busy(false); render(); reportModal(res, `<p class="text-sm mt-3">✅ מסיכום ההכשרה מ-${fmtDate(x.date)}</p>`);
+  } catch (e) { busy(false); fail(e); }
+}
 const summaryActions = {
   'ocr-del': el => el.closest('.ocr-row').remove(),
   'ocr-add': () => { $('#ocr-rows').insertAdjacentHTML('beforeend', ocrRowHtml()); $$('#ocr-rows .ocr-row').pop().querySelector('[data-p=name]').focus(); },
@@ -1839,6 +1880,7 @@ const summaryActions = {
   'sum-paste-toggle': () => { $('#sum-paste').classList.toggle('hidden'); $('#sum-paste-text')?.focus(); },
   'sum-paste-apply': sumPasteApply,
   'sum-pdf': el => summaryPdf(el.dataset.id),
+  'sum-certify': el => sumCertify(el.dataset.id),
   'sum-delete': el => confirmBox('למחוק את סיכום ההכשרה? (החניכים שנכנסו לרשימה לא יימחקו)', () => { mutate('app_delete_summary', { p_id: el.dataset.id }).then(async () => { await reloadAndRender(); toast('הסיכום נמחק'); }).catch(fail); }, 'מחק')
 };
 function publicSummaryView() {
